@@ -8,7 +8,7 @@ Die zehn Phasen folgen dem Brief. Eine Phase beginnt erst, wenn die Abnahme der 
 | -------- | -------------------------------------------------- | --------- | ----------------------------------------------------------- |
 | P2       | Ist Manifold schnell und robust genug?             | 3         | Vorläufig bestanden. Es fehlen Messrechner und Browser-Test |
 | P5       | Tragen Dokument, Rückgängig und Speichern?         | 1         | In v0.4.1 geplant; laut PA-2 direkt als Produkttests        |
-| P10      | Läuft die App in Tauri auf Windows und macOS?      | 2         | macOS bestanden, Windows offen (ADR-0015)                   |
+| P10      | Läuft die App in Tauri auf Windows und macOS?      | 2         | Bestanden (ADR-0015)                                        |
 | P3       | Bleiben Wände und Räume bei Änderungen stabil?     | 3         | offen, höchstes Geometrierisiko                             |
 | P7       | Welche PDF-Bibliothek liefert maßstäbliche Pläne?  | 3         | offen                                                       |
 | P1       | Welche Szenengröße läuft flüssig?                  | 4         | offen                                                       |

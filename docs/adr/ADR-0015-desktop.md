@@ -1,6 +1,6 @@
 # ADR-0015: Desktop-App mit Tauri
 
-Status: für macOS angenommen, für Windows offen (Meilenstein 1.6, Prototyp P10)
+Status: akzeptiert (Meilenstein 1.6, Prototyp P10)
 Datum: 2027-01-01
 
 ## Entscheidung
@@ -31,9 +31,16 @@ Die Lizenzprüfung umfasst jetzt auch die rund 230 Rust-Pakete für Windows und 
 
 Der Selbsttest fand einen Fehler aus Meilenstein 1.5: Ein Klick auf „Projekt anlegen“, bevor die Liste geladen war, schlug eine schon vergebene Nummer vor. Er ist behoben und hat einen eigenen Browsertest.
 
+## Ergebnis auf Windows (GitHub-Rechner `windows-latest`, 2027-01-01)
+
+- Selbsttest im echten Programmfenster bestanden: zehn Starts, Bearbeiten, Export, Import, Rückfrage beim Schließen und fünf harte Abbrüche ohne Verlust.
+- Das auslieferbare Programm samt Installer ließ sich bauen.
+- Nicht geprüft sind dort der Sichern-Dialog, ein gesperrter Ordner, das Aussehen und die Installation auf einem echten Windows-PC.
+
 ## Folgen
 
-- **Windows ist nicht geprüft.** Der Ablauf `.github/workflows/desktop.yml` baut und prüft beide Systeme, ist aber noch nie gelaufen. Bis dahin bleibt Electron der Ausweg.
+- Electron wird als Ausweg nicht gebraucht.
+- Der Ablauf `.github/workflows/desktop.yml` prüft beide Systeme bei jeder Änderung an `apps/desktop` auf `main`. Der erste Lauf für macOS brach ab, weil GitHub keinen Rechner frei hatte.
 - macOS lässt Programme im Sichern-Dialog nicht auf „Sichern“ klicken. Dieser Klick und die Auswahl einer Datei zum Import bleiben Prüfungen von Hand.
 - Nicht geprüft ist das Beenden über das Dock oder beim Abschalten des Mac. Verloren gehen könnte höchstens eine Eingabe der letzten 0,8 Sekunden.
 - In der Projektübersicht ist Rückgängig im Menü grau. Auch Text in Suchfeld und Dialogen lässt sich in der Desktop-App deshalb nicht mit ⌘Z zurücknehmen.

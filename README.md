@@ -1,7 +1,7 @@
 # INTERIOR STUDIO
 
 Professionelle Interior-Design- und 3D-Planungssoftware (Web zuerst, Desktop später).
-Stand: **Phase 1, Meilenstein 1.6** (Desktop-App auf macOS geprüft, auf Windows noch nicht). Projekte lassen sich anlegen, bearbeiten, lokal speichern sowie als `.istudio`-Datei exportieren und importieren. Zeichnen, 3D, Kunden und Kalkulation gibt es noch nicht.
+Stand: **Phase 1, Meilenstein 1.6** (Desktop-App auf macOS und Windows geprüft). Projekte lassen sich anlegen, bearbeiten, lokal speichern sowie als `.istudio`-Datei exportieren und importieren. Zeichnen, 3D, Kunden und Kalkulation gibt es noch nicht.
 
 Grundlage ist die freigegebene [Architektur v0.5](docs/architektur/README.md). Entscheidungen stehen unter `docs/adr/`.
 
