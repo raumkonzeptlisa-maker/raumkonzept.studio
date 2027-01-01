@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { createHmac } from 'node:crypto';
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { expect } from '@playwright/test';
 
@@ -29,6 +29,8 @@ export async function mailedLink(to: string, subject: string): Promise<string> {
   let link = '';
   await expect
     .poll(() => {
+      // Den Ordner gibt es erst ab der ersten E-Mail. Ein Fehler hier würde das Warten abbrechen.
+      if (!existsSync(folder)) return '';
       const mail = readdirSync(folder)
         .sort()
         .map((file) => readFileSync(path.join(folder, file), 'utf8'))

@@ -107,6 +107,8 @@ test('vom Einrichtungsbefehl bis zum entfernten Mitglied', async ({ page, browse
   // Abmelden, mit Ersatzcode wieder hinein.
   await button(page, 'Konto von Kim Beispiel').click();
   await page.getByRole('menuitem', { name: 'Abmelden' }).click();
+  // Sonst bricht das folgende Neuladen die Abmeldung ab.
+  await expect(page.getByRole('link', { name: 'Anmelden' })).toBeVisible();
   await signIn(page, ownerEmail, 'falsch-falsch-falsch');
   await expect(page.getByText('E-Mail-Adresse oder Passwort stimmt nicht.')).toBeVisible();
   await signIn(page, ownerEmail, PASSWORD);

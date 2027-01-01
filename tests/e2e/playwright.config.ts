@@ -13,6 +13,8 @@ export default defineConfig({
   fullyParallel: true,
   workers: 2,
   forbidOnly: !!process.env.CI,
+  // `github` zeigt Fehler direkt am Lauf, auch ohne Anmeldung bei GitHub.
+  reporter: process.env.CI ? [['list'], ['github']] : 'list',
   use: {
     ...(firefox
       ? { ...devices['Desktop Firefox'], channel: 'moz-firefox' }
