@@ -27,21 +27,40 @@ const pin = z.object({
 
 const common = { id, createdAt: time, updatedAt: time };
 
+const PROJECT_STATUS = [
+  'draft',
+  'offer',
+  'ordered',
+  'production',
+  'installed',
+  'archived',
+] as const;
+
 const project = z.object({
   ...common,
   type: z.literal('project'),
   number: text,
   title: text,
-  status: z.enum(['draft', 'offer', 'ordered', 'production', 'installed', 'archived']),
+  status: z.enum(PROJECT_STATUS),
+  /** Nur bei archivierten Projekten: der Status, mit dem sie zurückkommen. */
+  statusBeforeArchive: z.enum(PROJECT_STATUS).exclude(['archived']).optional(),
   clientId: id.optional(),
   priceDate: date.optional(),
   notes: z.string().optional(),
 });
 
+/**
+ * Kopie eines Kunden, damit das Projekt auch offline und als Datei vollständig ist. Maßgeblich ist
+ * das Kundenverzeichnis: im Studio (`orgId` und `orgClientId`) oder auf einem Gerät
+ * (`deviceClientId`). Ohne diese Angaben stammt der Kunde aus keinem Verzeichnis.
+ */
 const client = z.object({
   ...common,
   type: z.literal('client'),
+  orgId: id.optional(),
   orgClientId: id.optional(),
+  deviceClientId: id.optional(),
+  kind: z.enum(['private', 'business']).optional(),
   name: text,
   company: z.string().optional(),
   address: z.object({
@@ -52,6 +71,7 @@ const client = z.object({
   }),
   email: z.string().optional(),
   phone: z.string().optional(),
+  notes: z.string().optional(),
 });
 
 const level = z.object({
@@ -60,6 +80,16 @@ const level = z.object({
   name: text,
   elevation: mm,
   height: positiveMm,
+});
+
+/** Noch ohne Wände und Fläche. Beides kommt in Phase 3 an denselben Räumen dazu. */
+const room = z.object({
+  ...common,
+  type: z.literal('room'),
+  levelId: id,
+  name: text,
+  number: z.string().optional(),
+  notes: z.string().optional(),
 });
 
 const placement = z.object({
@@ -83,6 +113,7 @@ export const entitySchemas = {
   projects: project,
   clients: client,
   levels: level,
+  rooms: room,
   placements: placement,
 };
 
@@ -103,6 +134,7 @@ export const documentSchema = z.object({
     projects: z.record(z.string(), project),
     clients: z.record(z.string(), client),
     levels: z.record(z.string(), level),
+    rooms: z.record(z.string(), room),
     placements: z.record(z.string(), placement),
   }),
 });
@@ -110,7 +142,9 @@ export const documentSchema = z.object({
 export type ProjectDocument = z.infer<typeof documentSchema>;
 export type TableName = keyof typeof entitySchemas;
 export type Project = z.infer<typeof project>;
+export type Client = z.infer<typeof client>;
 export type Level = z.infer<typeof level>;
+export type Room = z.infer<typeof room>;
 export type Placement = z.infer<typeof placement>;
 export type CatalogPin = z.infer<typeof pin>;
 export type CatalogRef = z.infer<typeof ref>;

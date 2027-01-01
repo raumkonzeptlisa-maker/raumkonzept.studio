@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
 import { createInterface } from 'node:readline';
+import { inflateRawSync } from 'node:zlib';
 import { setTimeout as warte } from 'node:timers/promises';
 
 const programm = process.argv[2];
@@ -13,7 +14,7 @@ if (!programm) throw new Error('Aufruf: node selbsttest/run.js <Programmdatei>')
 const STARTS = 10;
 const ABSTUERZE = 5;
 const ordner = mkdtempSync(path.join(tmpdir(), 'istudio-selbsttest-'));
-for (const name of ['direkt', 'dialog']) mkdirSync(path.join(ordner, name));
+for (const name of ['direkt', 'dialog', 'ohne-kunden']) mkdirSync(path.join(ordner, name));
 mkdirSync(path.join(ordner, 'gesperrt'), { mode: 0o555 });
 const schreibe = (text) => process.stdout.write(`${text}\n`);
 
@@ -106,14 +107,33 @@ function erwarte(bedingung, text) {
   if (!bedingung) throw new Error(text);
 }
 
+/** Der ganze lesbare Inhalt der Datei, unabhängig vom Code der App gelesen. */
+function entpacke(zip) {
+  let text = '';
+  for (let ort = 0; zip.readUInt32LE(ort) === 0x04034b50;) {
+    const gepackt = zip.readUInt16LE(ort + 8) !== 0;
+    const anfang = ort + 30 + zip.readUInt16LE(ort + 26) + zip.readUInt16LE(ort + 28);
+    ort = anfang + zip.readUInt32LE(ort + 18);
+    const daten = zip.subarray(anfang, ort);
+    text += (gepackt ? inflateRawSync(daten) : daten).toString();
+  }
+  return text;
+}
+
 /** Im Unterordner muss genau eine lesbare Projektdatei mit dem erwarteten Namen liegen. */
-function pruefeExport(unterordner) {
+function pruefeExport(unterordner, { zusatz = '', mitKunde }) {
   const dateien = readdirSync(path.join(ordner, unterordner));
   erwarte(dateien.length === 1, `Erwartet war eine Datei, gefunden: ${dateien.join(', ')}`);
   const name = dateien[0].normalize('NFC');
-  erwarte(/^\d{4}-\d{3,} Desktop Küche\.istudio$/.test(name), `Falscher Name: ${name}`);
+  const ende = ` Desktop Küche${zusatz}.istudio`;
+  erwarte(/^\d{4}-\d{3,}$/.test(name.replace(ende, '')), `Falscher Name: ${name}`);
   const inhalt = readFileSync(path.join(ordner, unterordner, dateien[0]));
   erwarte(inhalt.subarray(0, 2).toString() === 'PK', 'Die exportierte Datei ist kein ZIP');
+  const text = entpacke(inhalt);
+  erwarte(text.includes('Raum 1'), 'In der Datei fehlt der Raum');
+  for (const angabe of ['Kim Selbsttest', 'Musterstadt']) {
+    erwarte(text.includes(angabe) === mitKunde, `Kundendaten in ${name}: ${!mitKunde}`);
+  }
   schreibe(`ok exportierte Datei (${unterordner}): ${name}, ${inhalt.length} Byte`);
 }
 
@@ -144,7 +164,8 @@ try {
   erwarte(ablauf.code === 0, `Ablauf endete mit ${ablauf.code}`);
   erwarte(ablauf.zeilen.at(-1)?.startsWith('ok Eingabe begonnen'), 'Ablauf ist unvollständig');
 
-  pruefeExport('direkt');
+  pruefeExport('direkt', { mitKunde: true });
+  pruefeExport('ohne-kunden', { zusatz: ' (ohne Kundendaten)', mitKunde: false });
   for (const name of ['dialog', 'gesperrt']) {
     erwarte(readdirSync(path.join(ordner, name)).length === 0, `Unerwartete Datei in ${name}`);
   }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ALL_PERMISSIONS, can, canManageRole, needsSecondFactor, ROLES } from '../src/index';
 
-/** Abgeschrieben aus Abschnitt 3 des Plans, nicht aus dem Code. */
+/** Abgeschrieben aus Abschnitt 3 der Pläne für 2.1 und 2.2, nicht aus dem Code. */
 const EXPECTED = {
   'org.read': [true, true, true, true],
   'org.update': [true, true, false, false],
@@ -9,6 +9,9 @@ const EXPECTED = {
   'member.manage': [true, true, false, false],
   'owner.manage': [true, false, false, false],
   'purchasing.grant': [true, false, false, false],
+  'client.read': [true, true, true, true],
+  'client.edit': [true, true, true, false],
+  'client.delete': [true, true, false, false],
 };
 
 describe('Rechtetabelle', () => {

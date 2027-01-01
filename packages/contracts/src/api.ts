@@ -97,6 +97,50 @@ export const invitationPreviewSchema = z.object({
 });
 export type InvitationPreview = z.infer<typeof invitationPreviewSchema>;
 
+const textUpTo = (length: number) => z.string().trim().max(length);
+
+/** Angaben zu einem Kunden. Nur der Name ist Pflicht, was fehlt, ist leer. */
+export const clientFieldsSchema = z.strictObject({
+  kind: z.enum(['private', 'business']),
+  name,
+  company: textUpTo(200),
+  address: z.strictObject({
+    street: textUpTo(200),
+    zip: textUpTo(20),
+    city: textUpTo(100),
+    country: textUpTo(100),
+  }),
+  email: z.union([z.literal(''), z.string().trim().pipe(z.email().max(254))]),
+  phone: textUpTo(50),
+  notes: textUpTo(5000),
+});
+export type ClientFields = z.infer<typeof clientFieldsSchema>;
+
+export const clientsSchema = z.object({
+  clients: z.array(
+    z.object({
+      id: z.uuid(),
+      version: z.int().positive(),
+      archived: z.boolean(),
+      createdAt: z.iso.datetime(),
+      updatedAt: z.iso.datetime(),
+      fields: clientFieldsSchema,
+    }),
+  ),
+});
+export type Clients = z.infer<typeof clientsSchema>;
+
+/** Die Kennung vergibt die App, damit eine wiederholte Anfrage keinen zweiten Kunden anlegt. */
+export const createClientSchema = z.strictObject({ id: z.uuidv7(), fields: clientFieldsSchema });
+const version = z.int().positive();
+/** `version` ist die Fassung, auf der die Änderung beruht. Passt sie nicht, gilt `conflict`. */
+export const updateClientSchema = z.union([
+  z.strictObject({ version, fields: clientFieldsSchema }),
+  z.strictObject({ version, archived: z.boolean() }),
+]);
+export type UpdateClient = z.infer<typeof updateClientSchema>;
+export const deleteClientSchema = z.strictObject({ version });
+
 /** Gründe einer Ablehnung. Die Texte dazu stehen in der App. */
 export const ERROR_CODES = [
   'invalid-input',
@@ -107,6 +151,7 @@ export const ERROR_CODES = [
   'last-owner',
   'already-member',
   'name-mismatch',
+  'conflict',
   'invitation-invalid',
   'invalid-credentials',
   'invalid-code',

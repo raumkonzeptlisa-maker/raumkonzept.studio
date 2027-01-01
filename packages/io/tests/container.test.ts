@@ -4,6 +4,9 @@ import { describe, expect, it } from 'vitest';
 import golden from '../../../tests/fixtures/projekt-v1.json';
 import { containerFileName, readContainer, sha256Hex, writeContainer } from '../src/index';
 
+/** Die Datei aus Phase 1 kennt noch keine Räume. Ergänzt wird nur die leere Liste. */
+const opened = { ...golden, entities: { ...golden.entities, rooms: {} } };
+
 const document = golden as unknown as ProjectDocument;
 const info = { appVersion: '0.1.0', savedAt: '2027-01-01T10:00:00.000Z' };
 const write = () => writeContainer(document, info);
@@ -21,7 +24,7 @@ describe('.istudio', () => {
   it('gibt das Projekt unverändert zurück, auch unbekannte Felder', async () => {
     const result = await readContainer(await write());
     expect(result).toMatchObject({ status: 'ok', ignored: [] });
-    expect(result.status === 'ok' && result.document).toEqual(golden);
+    expect(result.status === 'ok' && result.document).toEqual(opened);
   });
 
   it('ist ein ZIP mit lesbarem JSON und passendem Manifest', async () => {
@@ -96,8 +99,11 @@ describe('.istudio', () => {
   it('packt eine ZIP-Bombe nicht aus', async () => {
     const bomb = zipSync({ 'document.json': new Uint8Array(129 * 2 ** 20) }, { level: 1 });
     expect(bomb.length).toBeLessThan(2 ** 20);
+    const begin = performance.now();
     expect(await readContainer(bomb)).toEqual({ status: 'too-large' });
-  });
+    expect(performance.now() - begin).toBeLessThan(500);
+    // Die Zeit braucht das Bauen der Testdatei, nicht das Ablehnen.
+  }, 60_000);
 
   it('weist fremde und abgeschnittene Dateien ohne Absturz ab', async () => {
     const bytes = await write();
@@ -115,7 +121,7 @@ describe('.istudio', () => {
       const copy = bytes.slice();
       copy[i]! ^= 0xff;
       const result = await readContainer(copy);
-      if (result.status === 'ok') expect(result.document).toEqual(golden);
+      if (result.status === 'ok') expect(result.document).toEqual(opened);
     }
   });
 

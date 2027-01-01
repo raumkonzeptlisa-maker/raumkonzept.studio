@@ -10,7 +10,7 @@ import { ChevronLeftIcon, PanelsTopLeftIcon, XIcon } from 'lucide-react';
 import { useEffect, useMemo, useState, type FunctionComponent } from 'react';
 import { Header } from '@/app/Header';
 import { DASHBOARD_HREF } from '@/app/route';
-import { messageOf } from '@/app/texts';
+import { messageOf, WITHOUT_CLIENT_HINT } from '@/app/texts';
 import { onMenuCommand, setMenuState } from '@/platform/desktop';
 import { Button } from '@/ui/button';
 import {
@@ -84,6 +84,7 @@ export function Workspace() {
   const [layout, setLayout] = useState<DockviewApi>();
   const [, setLayoutVersion] = useState(0);
   const [exportError, setExportError] = useState<string>();
+  const [exportHint, setExportHint] = useState(false);
   const project = projectOf(document);
 
   const context = useMemo<CommandContext>(
@@ -91,12 +92,14 @@ export function Workspace() {
       session,
       layout,
       workspace: WORKSPACE,
-      exportProject: () => {
+      exportProject: (options) => {
         setExportError(undefined);
+        setExportHint(false);
         commitDrafts();
         session
           .saveRevision()
-          .then(exportDocument)
+          .then((saved) => exportDocument(saved, options))
+          .then((written) => setExportHint(written && options?.withoutClient === true))
           .catch((error: unknown) => setExportError(messageOf(error)));
       },
     }),
@@ -104,14 +107,18 @@ export function Workspace() {
   );
 
   useEffect(() => {
+    // In einem offenen Dialog gehören Tasten und Menü der Eingabe dort, nicht dem Projekt dahinter.
+    const dialogOpen = () =>
+      window.document.querySelector('[role="dialog"], [role="alertdialog"]') !== null;
     const run = (command: UiCommand) => {
+      if (dialogOpen()) return;
       // Übernimmt zuerst eine begonnene Eingabe, denn sie kann den Befehl erst möglich machen.
       commitDrafts();
       if (command.enabled(context)) command.run(context);
     };
     const onKeyDown = (event: KeyboardEvent) => {
       const command = commandForKey(event);
-      if (!command) return;
+      if (!command || dialogOpen()) return;
       event.preventDefault();
       run(command);
     };
@@ -236,6 +243,12 @@ export function Workspace() {
       {exportError !== undefined && (
         <Notice kind="error" onClose={() => setExportError(undefined)}>
           Der Export ist fehlgeschlagen: {exportError}
+        </Notice>
+      )}
+
+      {exportHint && (
+        <Notice kind="info" onClose={() => setExportHint(false)}>
+          Ohne Kundendaten exportiert. {WITHOUT_CLIENT_HINT}
         </Notice>
       )}
 

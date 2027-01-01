@@ -17,7 +17,10 @@ const project = (number: string, title: string, status: Project['status'], day: 
   }) satisfies ProjectSummary;
 
 const PROJECTS = [
-  project('2027-002', 'Küche Öztürk', 'offer', 2),
+  {
+    ...project('2027-002', 'Küche Öztürk', 'offer', 2),
+    client: { name: 'Kim', company: 'Nord AG' },
+  },
   project('2027-010', 'Büro', 'draft', 3),
   project('2026-100', 'altes Bad', 'archived', 1),
 ];
@@ -40,6 +43,7 @@ describe('Projektliste', () => {
     expect(numbers('angebot')).toEqual(['2027-002']);
     expect(numbers('küche büro')).toEqual([]);
     expect(numbers('bad')).toEqual([]);
+    expect(numbers('kim nord')).toEqual(['2027-002']);
   });
 
   it('sortiert nach Zahl, deutschem Alphabet und Projektablauf', () => {
@@ -47,6 +51,7 @@ describe('Projektliste', () => {
     expect(by('number')).toEqual(['2026-100', '2027-002', '2027-010']);
     expect(by('title')).toEqual(['2026-100', '2027-010', '2027-002']);
     expect(by('status')).toEqual(['2027-010', '2027-002', '2026-100']);
+    expect(by('client', true)[0]).toBe('2027-002');
     expect(by('status', true)).toEqual(['2026-100', '2027-002', '2027-010']);
   });
 

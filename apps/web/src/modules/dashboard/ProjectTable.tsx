@@ -2,6 +2,7 @@ import type { ProjectSummary } from '@interior-studio/io';
 import { ArrowDownIcon, ArrowUpIcon, EllipsisIcon } from 'lucide-react';
 import { formatDateTime } from '@/app/format';
 import { projectHref } from '@/app/route';
+import { restoredStatus, STATUS_LABELS } from '@/app/texts';
 import { Button } from '@/ui/button';
 import {
   DropdownMenu,
@@ -10,14 +11,16 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/ui/dropdown-menu';
-import type { SortKey, Sorting } from './project-list';
+import { clientOf, type SortKey, type Sorting } from './project-list';
 import { StatusBadge } from './StatusBadge';
 
-export type RowAction = 'duplicate' | 'export' | 'archive' | 'restore' | 'delete';
+export type RowAction =
+  'duplicate' | 'export' | 'export-without-client' | 'archive' | 'restore' | 'delete';
 
 const COLUMNS: { key: SortKey; label: string; className: string }[] = [
   { key: 'number', label: 'Nummer', className: 'w-28' },
   { key: 'title', label: 'Titel', className: '' },
+  { key: 'client', label: 'Kunde', className: 'w-56' },
   { key: 'status', label: 'Status', className: 'w-36' },
   { key: 'updatedAt', label: 'Geändert', className: 'w-44' },
 ];
@@ -72,6 +75,9 @@ export function ProjectTable({ projects, sorting, onSort, onAction }: Props) {
                 {project.title}
               </a>
             </td>
+            <td className="max-w-0 truncate py-2 pr-4 text-muted-foreground">
+              {clientOf(project)}
+            </td>
             <td className="py-2">
               <StatusBadge status={project.status} />
             </td>
@@ -102,8 +108,9 @@ function RowMenu({ project, onAction }: { project: ProjectSummary } & Pick<Props
       <DropdownMenuContent align="end">
         {item('duplicate', 'Duplizieren')}
         {item('export', 'Als .istudio exportieren')}
+        {project.client && item('export-without-client', 'Ohne Kundendaten exportieren')}
         {project.status === 'archived'
-          ? item('restore', 'Als Entwurf wiederherstellen')
+          ? item('restore', `Wiederherstellen (${STATUS_LABELS[restoredStatus(project)]})`)
           : item('archive', 'Archivieren')}
         <DropdownMenuSeparator />
         {item('delete', 'Löschen …')}

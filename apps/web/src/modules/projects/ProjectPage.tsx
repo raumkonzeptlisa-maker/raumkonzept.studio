@@ -1,4 +1,4 @@
-import { ProjectSession, type ProjectStore } from '@interior-studio/io';
+import { ProjectSession, type ClientRegister, type ProjectStore } from '@interior-studio/io';
 import { useEffect, useState } from 'react';
 import { DASHBOARD_HREF } from '@/app/route';
 import { describeFailure } from '@/app/texts';
@@ -18,13 +18,16 @@ import { commitDrafts } from './drafts';
 import { ProjectContext } from './project-context';
 import { Workspace } from './Workspace';
 
-type Opened = { session: ProjectSession; otherNumbers: ReadonlySet<string> } | { failure: string };
+type Opened =
+  | { session: ProjectSession; otherNumbers: ReadonlySet<string>; clients: ClientRegister }
+  | { failure: string };
 
 async function open(store: ProjectStore, id: string): Promise<Opened> {
   const [session, projects] = await Promise.all([ProjectSession.open(store, id), store.list()]);
   if (!(session instanceof ProjectSession)) return { failure: describeFailure(session) };
   const others = projects.filter((project) => project.id !== id);
-  return { session, otherNumbers: new Set(others.map((project) => project.number)) };
+  const otherNumbers = new Set(others.map((project) => project.number));
+  return { session, otherNumbers, clients: store.clients };
 }
 
 /** Lädt ein Projekt und hält es offen. Ein Wechsel der Kennung braucht eine neue Instanz (`key`). */

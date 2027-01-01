@@ -119,11 +119,13 @@ function isSafePath(name: string): boolean {
 
 /** Dateiname, der unter Windows und macOS gültig ist. */
 export function containerFileName(number: string, title: string): string {
-  const name = Array.from(`${number} ${title}`, (char) =>
-    char < ' ' || '<>:"/\\|?*'.includes(char) ? '-' : char,
-  )
+  return safeFileName(`${number} ${title}`, FILE_EXTENSION);
+}
+
+export function safeFileName(text: string, extension: string): string {
+  const name = Array.from(text, (char) => (char < ' ' || '<>:"/\\|?*'.includes(char) ? '-' : char))
     .join('')
     .slice(0, 100)
     .replace(/[. ]+$/, '');
-  return `${name}${FILE_EXTENSION}`;
+  return `${name}${extension}`;
 }

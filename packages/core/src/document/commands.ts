@@ -1,13 +1,18 @@
 import type {
   CatalogPin,
   CatalogRef,
+  Client,
   Level,
   Placement,
   Point3,
   Project,
   ProjectDocument,
+  Room,
   TableName,
 } from './schema';
+
+/** Alles, was ein Kundenverzeichnis über einen Kunden weiß, samt dessen Herkunft. */
+export type ClientData = Omit<Client, 'id' | 'type' | 'createdAt' | 'updatedAt'>;
 
 /** `null` entfernt ein freiwilliges Feld. Nicht genannte Felder bleiben, wie sie sind. */
 export type Command =
@@ -21,6 +26,9 @@ export type Command =
         notes?: string | null;
       };
     }
+  /** Legt den Kunden des Projekts fest. Ein anderer Kunde wird damit vollständig ersetzt. */
+  | { type: 'setClient'; id: string; client: ClientData }
+  | { type: 'removeClient' }
   | { type: 'addLevel'; id: string; name: string; elevation: number; height: number }
   | {
       type: 'updateLevel';
@@ -28,6 +36,20 @@ export type Command =
       changes: { name?: string; elevation?: number; height?: number };
     }
   | { type: 'removeLevel'; id: string }
+  | {
+      type: 'addRoom';
+      id: string;
+      levelId: string;
+      name: string;
+      number?: string;
+      notes?: string;
+    }
+  | {
+      type: 'updateRoom';
+      id: string;
+      changes: { name?: string; levelId?: string; number?: string | null; notes?: string | null };
+    }
+  | { type: 'removeRoom'; id: string }
   | {
       type: 'placeProduct';
       id: string;
@@ -66,26 +88,76 @@ export class CommandError extends Error {
   }
 }
 
-/** Das geänderte Objekt, oder undefined, wenn der Befehl nichts geändert hat. */
-export type Touched = { table: TableName; id: string } | undefined;
+/** Die geänderten Objekte. Leer, wenn der Befehl nichts geändert hat. */
+export type Touched = { table: TableName; id: string }[];
 
 /** Ändert den Entwurf. Die Prüfung des Ergebnisses übernimmt `execute`. */
 export function apply(draft: ProjectDocument, command: Command, at: string): Touched {
-  const { projects, levels, placements } = draft.entities;
+  const { projects, clients, levels, rooms, placements } = draft.entities;
   switch (command.type) {
-    case 'updateProject':
-      return update('projects', projects, draft.projectId, command.changes, at);
+    case 'updateProject': {
+      const { status } = command.changes;
+      const before = get(projects, draft.projectId).status;
+      const changes = {
+        ...command.changes,
+        ...(status !== undefined &&
+          status !== before && {
+            statusBeforeArchive: status === 'archived' ? before : null,
+          }),
+      };
+      return update('projects', projects, draft.projectId, changes, at);
+    }
+
+    case 'setClient': {
+      const { id, client } = command;
+      const previous = get(projects, draft.projectId).clientId;
+      if (previous === id) {
+        const cleared = Object.fromEntries(OPTIONAL_CLIENT_FIELDS.map((field) => [field, null]));
+        return update('clients', clients, id, { ...cleared, ...client }, at);
+      }
+      add(clients, { ...client, id, type: 'client', createdAt: at, updatedAt: at });
+      const touched = update('projects', projects, draft.projectId, { clientId: id }, at);
+      // Die Daten des bisherigen Kunden dürfen nicht unsichtbar im Projekt bleiben.
+      if (previous !== undefined) touched.push(...remove('clients', clients, previous));
+      return [{ table: 'clients', id }, ...touched];
+    }
+    case 'removeClient': {
+      const { clientId } = get(projects, draft.projectId);
+      if (clientId === undefined) return [];
+      const touched = update('projects', projects, draft.projectId, { clientId: null }, at);
+      return [...touched, ...remove('clients', clients, clientId)];
+    }
 
     case 'addLevel': {
       const { id, name, elevation, height } = command;
       add(levels, { id, type: 'level', name, elevation, height, createdAt: at, updatedAt: at });
-      return { table: 'levels', id };
+      return [{ table: 'levels', id }];
     }
     case 'updateLevel':
       return update('levels', levels, command.id, command.changes, at);
 
     case 'removeLevel':
       return remove('levels', levels, command.id);
+
+    case 'addRoom': {
+      const { id, levelId, name, number, notes } = command;
+      add(rooms, {
+        id,
+        type: 'room',
+        levelId,
+        name,
+        ...(number !== undefined && { number }),
+        ...(notes !== undefined && { notes }),
+        createdAt: at,
+        updatedAt: at,
+      });
+      return [{ table: 'rooms', id }];
+    }
+    case 'updateRoom':
+      return update('rooms', rooms, command.id, command.changes, at);
+
+    case 'removeRoom':
+      return remove('rooms', rooms, command.id);
 
     case 'placeProduct': {
       const { id, levelId, product, hash, position, rotation = 0, config = {} } = command;
@@ -100,7 +172,7 @@ export function apply(draft: ProjectDocument, command: Command, at: string): Tou
         updatedAt: at,
       });
       pinProduct(draft, { kind: 'product', ...product, hash });
-      return { table: 'placements', id };
+      return [{ table: 'placements', id }];
     }
     case 'updatePlacement': {
       const { position, rotation, ...fields } = command.changes;
@@ -120,7 +192,19 @@ export function apply(draft: ProjectDocument, command: Command, at: string): Tou
   }
 }
 
-type Entity = Project | Level | Placement;
+/** Was ein Kunde haben kann, aber nicht muss. Fehlt es in der neuen Fassung, wird es entfernt. */
+const OPTIONAL_CLIENT_FIELDS = [
+  'orgId',
+  'orgClientId',
+  'deviceClientId',
+  'kind',
+  'company',
+  'email',
+  'phone',
+  'notes',
+] as const satisfies (keyof ClientData)[];
+
+type Entity = Project | Client | Level | Room | Placement;
 
 function get<T extends Entity>(table: Record<string, T>, id: string): T {
   const entity = Object.hasOwn(table, id) ? table[id] : undefined;
@@ -136,7 +220,7 @@ function add<T extends Entity>(table: Record<string, T>, entity: T): void {
 function remove<T extends Entity>(name: TableName, table: Record<string, T>, id: string): Touched {
   get(table, id);
   delete table[id];
-  return { table: name, id };
+  return [{ table: name, id }];
 }
 
 function update<T extends Entity>(
@@ -160,9 +244,9 @@ function update<T extends Entity>(
     }
     changed = true;
   }
-  if (!changed) return undefined;
+  if (!changed) return [];
   entity.updatedAt = at;
-  return { table: name, id };
+  return [{ table: name, id }];
 }
 
 function pinProduct(draft: ProjectDocument, pin: CatalogPin): void {

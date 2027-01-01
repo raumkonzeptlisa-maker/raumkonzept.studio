@@ -114,6 +114,8 @@
     await element('a', 'Anmelden');
   }
 
+  const KUNDE = 'Kim Selbsttest';
+
   const schritte = {
     async start() {
       await element('button', 'Projekt anlegen');
@@ -148,13 +150,31 @@
         await klick('button', 'Geschoss hinzufügen');
         await gespeichert();
       });
-      await pruefe('Drei Panels', () =>
-        bis('drei Panels', () => document.querySelectorAll('[role="tab"]').length === 3),
+      await pruefe('Fünf Panels', () =>
+        bis('fünf Panels', () => document.querySelectorAll('[role="tab"]').length === 5),
       );
+      await pruefe('Kunde und Raum im Projekt', async () => {
+        await klick('button', 'Neuen Kunden anlegen');
+        await tippe('Name', KUNDE);
+        await tippe('Ort', 'Musterstadt');
+        await klick('[role="dialog"] button', 'Kunde anlegen');
+        await element('a', 'Im Kundenverzeichnis öffnen');
+        await klick('button', 'Raum hinzufügen');
+        await element('input', 'Name von Raum 1');
+        await klick('button', 'Erdgeschoss löschen');
+        await meldung('Dazu gehören noch Räume');
+        await gespeichert();
+      });
       // Ob die Datei stimmt, prüft run.js.
       await rufe('ordner_setzen', { name: 'direkt', mitDialog: false });
       await pruefe('Export ausgelöst', () => klick('button', 'Exportieren'));
       await warte(1500);
+      await rufe('ordner_setzen', { name: 'ohne-kunden', mitDialog: false });
+      await pruefe('Export ohne Kundendaten ausgelöst', async () => {
+        await klick('button', 'Ohne Kundendaten exportieren');
+        await meldung('Ohne Kundendaten exportiert');
+      });
+      await rufe('ordner_setzen', { name: 'direkt', mitDialog: false });
       await pruefe('Import im Worker', async () => {
         await klick('a', 'Projekte');
         await importiere('kein Projekt', 'fremd.istudio');
@@ -243,6 +263,13 @@
         if (new Set(nummern).size !== nummern.length) throw new Error(nummern.join(', '));
         return `${nummern.length} Projekte`;
       });
+      await pruefe('Kunde ist nach dem Neustart noch da und zeigt seine Projekte', async () => {
+        await klick('a', 'Kunden');
+        await klick('a', KUNDE);
+        await bis('Projekte des Kunden', () =>
+          document.querySelector('main ul')?.textContent.includes('Kurz vor Schluss'),
+        );
+      });
       await rufe('beenden', { code: 0 });
     },
 
@@ -311,6 +338,21 @@
       await pruefe('Mitglieder des Studios', async () => {
         await klick('main a', 'Desktop Studio');
         await bis('Mitglied', () => document.querySelector('tbody')?.textContent.includes('Kim'));
+      });
+      await pruefe('Kundenverzeichnis des Studios', async () => {
+        await klick('a', 'Projekte');
+        await klick('a', 'Kunden');
+        const ort = await element('select', 'Kundenverzeichnis');
+        ort.value = [...ort.options].find(({ text }) => text === 'Desktop Studio').value;
+        ort.dispatchEvent(new Event('change', { bubbles: true }));
+        await bis('leeres Verzeichnis', () =>
+          document.querySelector('main').textContent.includes('Noch keine Kunden'),
+        );
+        await klick('a', 'Kunde anlegen');
+        await tippe('Name', 'Robin Studio');
+        await klick('button', 'Kunde anlegen');
+        await klick('a', 'Alle Kunden');
+        await element('a', 'Robin Studio');
       });
       await pruefe('Die Oberfläche kommt nicht an den Sitzungsschlüssel', async () => {
         const antwort = await rufe('server_request', { method: 'GET', path: 'me', body: null });

@@ -34,8 +34,9 @@ it(`${COUNT} zufällige Änderungen lassen sich vollständig zurücknehmen und w
   const command = ({ document }: History): Command => {
     const levels = Object.keys(document.entities.levels);
     const placements = Object.keys(document.entities.placements);
+    const rooms = Object.keys(document.entities.rooms);
     const position: [number, number, number] = [random() * 10_000, random() * 10_000, int(3)];
-    switch (int(8)) {
+    switch (int(14)) {
       case 0:
         return {
           type: 'updateProject',
@@ -69,8 +70,37 @@ it(`${COUNT} zufällige Änderungen lassen sich vollständig zurücknehmen und w
           id: pick(placements),
           changes: { position, rotation: int(360), levelId: pick(levels) },
         };
-      default:
+      case 7:
         return { type: 'removePlacement', id: pick(placements) };
+      case 8:
+        return {
+          type: 'updateProject',
+          changes: { status: (['draft', 'offer', 'archived'] as const)[int(3)] },
+        };
+      case 9: {
+        const current = document.entities.projects[document.projectId]?.clientId;
+        return {
+          type: 'setClient',
+          id: current !== undefined && int(2) ? current : uid(nextId++),
+          client: {
+            name: `Kunde ${int(1e6)}`,
+            address: { street: '', zip: '', city: `Ort ${int(9)}`, country: '' },
+            ...(int(2) && { email: 'kunde@test.invalid' }),
+          },
+        };
+      }
+      case 10:
+        return { type: 'removeClient' };
+      case 11:
+        return { type: 'addRoom', id: uid(nextId++), levelId: pick(levels), name: 'Raum' };
+      case 12:
+        return {
+          type: 'updateRoom',
+          id: pick(rooms),
+          changes: { levelId: pick(levels), number: int(2) ? `${int(99)}` : null },
+        };
+      default:
+        return { type: 'removeRoom', id: pick(rooms) };
     }
   };
 
@@ -103,6 +133,7 @@ it(`${COUNT} zufällige Änderungen lassen sich vollständig zurücknehmen und w
     }
   }
   expect(rejected).toBeGreaterThan(0);
+  expect(new Set(steps.map(({ command }) => command.type)).size).toBe(12);
   const end = history.document;
 
   for (let i = COUNT; i > 0; i--) {

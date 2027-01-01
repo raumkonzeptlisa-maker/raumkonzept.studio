@@ -9,16 +9,18 @@ import {
   LayoutDashboardIcon,
   Redo2Icon,
   Undo2Icon,
+  UserRoundXIcon,
   type LucideIcon,
 } from 'lucide-react';
 import { commitDrafts, discardDrafts } from './drafts';
+import { projectOf } from './project-context';
 import { movePanel, resetLayout, type Side, type WorkspaceId } from './layout';
 
 export interface CommandContext {
   session: ProjectSession;
   layout: DockviewApi | undefined;
   workspace: WorkspaceId;
-  exportProject: () => void;
+  exportProject: (options?: { withoutClient: boolean }) => void;
 }
 
 /**
@@ -80,6 +82,14 @@ export const COMMANDS: readonly UiCommand[] = [
     group: 'toolbar',
     enabled: () => true,
     run: ({ exportProject }) => exportProject(),
+  },
+  {
+    id: 'export-without-client',
+    label: 'Ohne Kundendaten exportieren',
+    icon: UserRoundXIcon,
+    group: 'toolbar',
+    enabled: ({ session }) => projectOf(session.getState().history.document).clientId !== undefined,
+    run: ({ exportProject }) => exportProject({ withoutClient: true }),
   },
   move('left', 'Aktives Panel an den linken Rand', ArrowLeftToLineIcon),
   move('right', 'Aktives Panel an den rechten Rand', ArrowRightToLineIcon),

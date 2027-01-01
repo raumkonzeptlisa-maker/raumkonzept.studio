@@ -3,21 +3,28 @@ import { invoke } from '@tauri-apps/api/core';
 import { describeSaveFailure } from '@/app/texts';
 import { IS_DESKTOP } from './desktop';
 
-/** Im Browser landet die Datei im Download-Ordner, auf dem Desktop fragt das System nach dem Ort. */
-export async function saveFile(name: string, bytes: Uint8Array<ArrayBuffer>): Promise<void> {
+/**
+ * Im Browser landet die Datei im Download-Ordner, auf dem Desktop fragt das System nach dem Ort.
+ * Falsch, wenn dort jemand abgebrochen hat.
+ */
+export async function saveFile(name: string, bytes: Uint8Array<ArrayBuffer>): Promise<boolean> {
   if (IS_DESKTOP) {
     // Kopfzeilen erlauben keine Umlaute, daher die Kodierung.
     const headers = { 'file-name': encodeURIComponent(name) };
-    await invoke('save_file', bytes, { headers }).catch((code: unknown) => {
+    return invoke<boolean>('save_file', bytes, { headers }).catch((code: unknown) => {
       throw new Error(describeSaveFailure(String(code)));
     });
-  } else {
-    downloadFile(name, bytes);
   }
+  downloadFile(name, bytes);
+  return true;
 }
 
 function downloadFile(name: string, bytes: Uint8Array<ArrayBuffer>): void {
-  const url = URL.createObjectURL(new Blob([bytes], { type: 'application/zip' }));
+  const url = URL.createObjectURL(
+    new Blob([bytes], {
+      type: name.endsWith('.json') ? 'application/json' : 'application/zip',
+    }),
+  );
   const link = document.createElement('a');
   link.href = url;
   link.download = name;

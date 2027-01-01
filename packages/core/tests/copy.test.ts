@@ -4,18 +4,21 @@ import {
   newId,
   nextProjectNumber,
   nextRevision,
+  openDocument,
   undo,
   validateDocument,
 } from '../src/index';
-import type { ProjectDocument } from '../src/index';
 import golden from '../../../tests/fixtures/projekt-v1.json';
 import { addLevel, LATER, LEVEL, PROJECT, run, SOFA, start, uid } from './helpers';
 
 it('kopiert ein Projekt mit neuen Kennungen und stimmigen Verweisen', () => {
-  const original = structuredClone(golden) as unknown as ProjectDocument;
+  const opened = openDocument(structuredClone(golden));
+  if (opened.status !== 'ok') throw new Error(opened.status);
+  const original = opened.document;
+  const before = structuredClone(original);
   const copy = copyDocument(original, { number: '2027-009', title: 'Kopie', at: LATER }, newId);
 
-  expect(original).toEqual(golden);
+  expect(original).toEqual(before);
   expect(validateDocument(copy)).toEqual([]);
   expect(copy.revision).toBe(0);
   expect(copy.entities.projects[copy.projectId]).toMatchObject({

@@ -19,6 +19,13 @@ export const STATUS_LABELS: Record<Project['status'], string> = {
 };
 export const STATUSES = Object.keys(STATUS_LABELS) as Project['status'][];
 
+/** Der Status, mit dem ein archiviertes Projekt zurückkommt. Ältere Projekte kennen ihn nicht. */
+export const restoredStatus = (project: Pick<Project, 'statusBeforeArchive'>): Project['status'] =>
+  project.statusBeforeArchive ?? 'draft';
+
+export const WITHOUT_CLIENT_HINT =
+  'Die Datei enthält nichts aus dem Kundenfeld. Titel, Räume und Notizen prüft die App nicht.';
+
 export const THEME_LABELS: Record<Theme, string> = {
   system: 'Wie das System',
   light: 'Hell',
@@ -41,6 +48,7 @@ export const API_ERRORS: Record<ErrorCode | 'offline', string> = {
   'last-owner': 'Ein Studio braucht mindestens eine Person als Inhaber.',
   'already-member': 'Diese Person gehört schon zum Studio.',
   'name-mismatch': 'Der Name stimmt nicht überein.',
+  conflict: 'Inzwischen hat jemand anderes hier etwas geändert.',
   'invitation-invalid': 'Diese Einladung ist abgelaufen, zurückgezogen oder schon benutzt.',
   'invalid-credentials': 'E-Mail-Adresse oder Passwort stimmt nicht.',
   'invalid-code': 'Dieser Code stimmt nicht.',
@@ -55,7 +63,7 @@ export const API_ERRORS: Record<ErrorCode | 'offline', string> = {
 const COMMAND_ERRORS: Record<CommandErrorCode, string> = {
   exists: 'Dieses Objekt gibt es schon.',
   'not-found': 'Dieses Objekt gibt es nicht mehr.',
-  'in-use': 'Nicht möglich: Darauf stehen noch Möbel oder andere Objekte.',
+  'in-use': 'Nicht möglich: Dazu gehören noch Räume, Möbel oder andere Objekte.',
   'missing-reference': 'Ein Verweis zeigt ins Leere.',
   invalid: 'Dieser Wert ist nicht zulässig.',
   'hash-conflict': 'Die Produktrevision passt nicht zum Projekt.',
@@ -82,12 +90,22 @@ export function describeCommand(command: Command): string {
       if (number !== undefined) return `Projektnummer: ${number}`;
       return 'Projektdaten geändert';
     }
+    case 'setClient':
+      return `Kunde: ${command.client.name}`;
+    case 'removeClient':
+      return 'Kunde entfernt';
     case 'addLevel':
       return `Geschoss angelegt: ${command.name}`;
     case 'updateLevel':
       return 'Geschoss geändert';
     case 'removeLevel':
       return 'Geschoss gelöscht';
+    case 'addRoom':
+      return `Raum angelegt: ${command.name}`;
+    case 'updateRoom':
+      return 'Raum geändert';
+    case 'removeRoom':
+      return 'Raum gelöscht';
     case 'placeProduct':
       return 'Möbel platziert';
     case 'updatePlacement':

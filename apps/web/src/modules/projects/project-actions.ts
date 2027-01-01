@@ -3,6 +3,7 @@ import {
   createDocument,
   newId,
   nextProjectNumber,
+  withoutClients,
   type Project,
   type ProjectDocument,
 } from '@interior-studio/core';
@@ -65,13 +66,49 @@ export async function setStatus(
   if (!(await session.flush())) throw new Error('Die Änderung ließ sich nicht speichern.');
 }
 
-export async function exportProject(store: ProjectStore, id: string): Promise<void> {
+/**
+ * Entfernt die Kopie eines gelöschten Kunden aus einem Projekt. Der neue Speicherstand verwirft
+ * auch die bisherigen Zwischenschritte, in denen die Daten sonst noch stünden.
+ */
+export async function removeClientFromProject(
+  store: ProjectStore,
+  id: string,
+  sourceId: string,
+): Promise<void> {
   const session = await openSession(store, id);
-  await exportDocument(await session.saveRevision());
+  const { entities, projectId } = session.getState().history.document;
+  const clientId = entities.projects[projectId]?.clientId;
+  const client = clientId === undefined ? undefined : entities.clients[clientId];
+  if (!client || (client.orgClientId ?? client.deviceClientId) !== sourceId) return;
+  if (!session.editable) {
+    const title = entities.projects[projectId]?.title ?? '';
+    throw new Error(`„${title}“ ist schreibgeschützt und enthält den Kunden weiterhin.`);
+  }
+  session.execute({ type: 'removeClient' });
+  await session.saveRevision();
 }
 
-export async function exportDocument(document: ProjectDocument): Promise<void> {
+/** Liefert, ob eine Datei entstanden ist. */
+export async function exportProject(
+  store: ProjectStore,
+  id: string,
+  options?: ExportOptions,
+): Promise<boolean> {
+  const session = await openSession(store, id);
+  return exportDocument(await session.saveRevision(), options);
+}
+
+interface ExportOptions {
+  withoutClient?: boolean;
+}
+
+export async function exportDocument(
+  document: ProjectDocument,
+  { withoutClient = false }: ExportOptions = {},
+): Promise<boolean> {
   const project = document.entities.projects[document.projectId];
-  const bytes = await writeContainer(document, { appVersion: APP_VERSION, savedAt: now() });
-  await saveFile(containerFileName(project?.number ?? '', project?.title ?? ''), bytes);
+  const content = withoutClient ? withoutClients(document) : document;
+  const bytes = await writeContainer(content, { appVersion: APP_VERSION, savedAt: now() });
+  const title = `${project?.title ?? ''}${withoutClient ? ' (ohne Kundendaten)' : ''}`;
+  return saveFile(containerFileName(project?.number ?? '', title), bytes);
 }

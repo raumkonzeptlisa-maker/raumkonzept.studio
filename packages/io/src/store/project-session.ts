@@ -9,7 +9,8 @@ import {
   type Patch,
   type ProjectDocument,
 } from '@interior-studio/core';
-import { ConflictError, type LoadResult, type ProjectStore } from './project-store';
+import { ConflictError } from './database';
+import type { LoadResult, ProjectStore } from './project-store';
 
 /**
  * - `saving`: Änderungen sind unterwegs

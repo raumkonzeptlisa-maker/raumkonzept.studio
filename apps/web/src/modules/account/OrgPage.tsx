@@ -12,6 +12,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { refreshAccount } from '@/app/account';
 import { api } from '@/app/api';
 import { formatDateTime } from '@/app/format';
+import { createQueue } from '@/app/queue';
 import { ACCOUNT_HREF, replaceRoute } from '@/app/route';
 import { messageOf, ROLE_LABELS } from '@/app/texts';
 import {
@@ -39,26 +40,28 @@ export function OrgPage({ me, org }: { me: Me; org: Membership }) {
   const [list, setList] = useState<Members>();
   const [failure, setFailure] = useState<string>();
   const [removing, setRemoving] = useState<Member>();
+  const [enqueue] = useState(createQueue);
 
   const refresh = useCallback(
     async () => setList(await api.get(`orgs/${orgId}/members`, membersSchema)),
     [orgId],
   );
   useEffect(() => {
-    refresh().catch((error: unknown) => setFailure(messageOf(error)));
-  }, [refresh]);
+    enqueue(refresh).catch((error: unknown) => setFailure(messageOf(error)));
+  }, [enqueue, refresh]);
 
   /** Auch nach einer Ablehnung neu laden: Jemand anderes kann etwas geändert haben. */
-  const perform = async (action: () => Promise<void>) => {
-    setFailure(undefined);
-    try {
-      await action();
-    } catch (error) {
-      setFailure(messageOf(error));
-    }
-    await refreshAccount();
-    await refresh().catch((error: unknown) => setFailure(messageOf(error)));
-  };
+  const perform = (action: () => Promise<void>) =>
+    enqueue(async () => {
+      setFailure(undefined);
+      try {
+        await action();
+      } catch (error) {
+        setFailure(messageOf(error));
+      }
+      await refreshAccount();
+      await refresh().catch((error: unknown) => setFailure(messageOf(error)));
+    });
   const update = (member: Member, changes: UpdateMember) =>
     void perform(() => api.patch(`orgs/${orgId}/members/${member.userId}`, changes));
 
@@ -187,8 +190,10 @@ export function OrgPage({ me, org }: { me: Me; org: Membership }) {
           <Form
             submitLabel="Einladen"
             action={async (values) => {
-              await api.post(`orgs/${orgId}/invitations`, values);
-              await refresh();
+              await enqueue(async () => {
+                await api.post(`orgs/${orgId}/invitations`, values);
+                await refresh();
+              });
               return `Die Einladung an ${values.email} ist verschickt. Sie gilt 7 Tage.`;
             }}
           >
@@ -237,8 +242,8 @@ export function OrgPage({ me, org }: { me: Me; org: Membership }) {
             Studio löschen
           </h2>
           <p className="max-w-prose">
-            Löscht Studio, Mitgliedschaften, Einladungen und Protokoll endgültig. Konten und die
-            Projekte auf den Geräten bleiben erhalten.
+            Löscht Studio, Mitgliedschaften, Einladungen, Kundenverzeichnis und Protokoll endgültig.
+            Konten und die Projekte auf den Geräten bleiben erhalten.
           </p>
           <Form
             submitLabel="Studio endgültig löschen"

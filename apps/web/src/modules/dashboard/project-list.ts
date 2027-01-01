@@ -2,7 +2,7 @@ import type { Project } from '@interior-studio/core';
 import type { ProjectSummary } from '@interior-studio/io';
 import { STATUS_LABELS, STATUSES } from '@/app/texts';
 
-export type SortKey = 'number' | 'title' | 'status' | 'updatedAt';
+export type SortKey = 'number' | 'title' | 'client' | 'status' | 'updatedAt';
 export interface Sorting {
   key: SortKey;
   descending: boolean;
@@ -12,9 +12,14 @@ export type StatusFilter = 'active' | 'all' | Project['status'];
 
 const collator = new Intl.Collator('de', { numeric: true, sensitivity: 'base' });
 
+/** Name und Firma in einer Zeile, leer ohne Kunden. */
+export const clientOf = ({ client }: ProjectSummary): string =>
+  [client?.name, client?.company].filter(Boolean).join(', ');
+
 const COMPARE: Record<SortKey, (a: ProjectSummary, b: ProjectSummary) => number> = {
   number: (a, b) => collator.compare(a.number, b.number),
   title: (a, b) => collator.compare(a.title, b.title),
+  client: (a, b) => collator.compare(clientOf(a), clientOf(b)),
   status: (a, b) => STATUSES.indexOf(a.status) - STATUSES.indexOf(b.status),
   updatedAt: (a, b) => a.updatedAt.localeCompare(b.updatedAt),
 };
@@ -37,7 +42,9 @@ export function visibleProjects(
       ) {
         return false;
       }
-      const content = plain(`${project.number} ${project.title} ${STATUS_LABELS[project.status]}`);
+      const content = plain(
+        `${project.number} ${project.title} ${clientOf(project)} ${STATUS_LABELS[project.status]}`,
+      );
       return words.every((word) => content.includes(word));
     })
     .sort((a, b) => direction * COMPARE[sorting.key](a, b));

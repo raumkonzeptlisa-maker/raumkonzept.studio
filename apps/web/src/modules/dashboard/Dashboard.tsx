@@ -4,8 +4,15 @@ import { FolderOpenIcon, PlusIcon } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { formatDateTime } from '@/app/format';
 import { Header } from '@/app/Header';
+import { MainNav } from '@/app/MainNav';
 import { PRODUCT_NAME } from '@/app/product';
-import { describeFailure, STATUS_LABELS, STATUSES } from '@/app/texts';
+import {
+  describeFailure,
+  restoredStatus,
+  STATUS_LABELS,
+  STATUSES,
+  WITHOUT_CLIENT_HINT,
+} from '@/app/texts';
 import {
   duplicateProject,
   exportProject,
@@ -50,7 +57,7 @@ export function Dashboard({ store }: { store: ProjectStore }) {
 
   /** Führt eine Aktion aus, zeigt ihr Ergebnis und liest die Liste neu. */
   const perform = useCallback(
-    async (action: () => Promise<string | void>) => {
+    async (action: () => Promise<string | undefined | void>) => {
       setNotice(undefined);
       try {
         const text = await action();
@@ -105,7 +112,14 @@ export function Dashboard({ store }: { store: ProjectStore }) {
           async () => `„${title}“ wurde als ${await duplicateProject(store, id)} dupliziert.`,
         );
       case 'export':
-        return void perform(() => exportProject(store, id));
+        return void perform(async () => void (await exportProject(store, id)));
+      case 'export-without-client':
+        return void perform(async () => {
+          const written = await exportProject(store, id, { withoutClient: true });
+          return written
+            ? `„${title}“ wurde ohne Kundendaten exportiert. ${WITHOUT_CLIENT_HINT}`
+            : undefined;
+        });
       case 'archive':
         return void perform(async () => {
           await setStatus(store, id, 'archived');
@@ -113,8 +127,9 @@ export function Dashboard({ store }: { store: ProjectStore }) {
         });
       case 'restore':
         return void perform(async () => {
-          await setStatus(store, id, 'draft');
-          return `„${title}“ wurde als Entwurf wiederhergestellt.`;
+          const status = restoredStatus(project);
+          await setStatus(store, id, status);
+          return `„${title}“ wurde wiederhergestellt, Status: ${STATUS_LABELS[status]}.`;
         });
       case 'delete':
         return setQuestion({ kind: 'delete', project });
@@ -133,7 +148,8 @@ export function Dashboard({ store }: { store: ProjectStore }) {
   return (
     <div className="flex h-full flex-col">
       <Header>
-        <h1 className="flex-1 text-base font-semibold tracking-[0.14em]">{PRODUCT_NAME}</h1>
+        <h1 className="text-base font-semibold tracking-[0.14em]">{PRODUCT_NAME}</h1>
+        <MainNav current="projects" />
         <Button variant="outline" size="sm" onClick={() => fileInput.current?.click()}>
           <FolderOpenIcon /> Importieren
         </Button>
@@ -175,8 +191,8 @@ export function Dashboard({ store }: { store: ProjectStore }) {
                 <Input
                   type="search"
                   aria-label="Projekte suchen"
-                  placeholder="Nummer, Titel oder Status"
-                  className="w-60"
+                  placeholder="Nummer, Titel, Kunde oder Status"
+                  className="w-72"
                   value={search}
                   onChange={(event) => setSearch(event.target.value)}
                 />

@@ -7,6 +7,8 @@ export type Role = (typeof ROLES)[number];
  *   member.manage:    einladen, entfernen, Rollen ändern, außer bei Inhabern
  *   owner.manage:     dasselbe auch für Inhaber, also auch die Inhaberschaft übergeben
  *   purchasing.grant: das Recht auf Einkaufspreise vergeben
+ *   client.edit:      Kunden anlegen, ändern und archivieren
+ *   client.delete:    archivierte Kunden endgültig löschen
  */
 const PERMISSIONS = {
   'org.read': ['owner', 'admin', 'designer', 'contributor'],
@@ -15,6 +17,9 @@ const PERMISSIONS = {
   'member.manage': ['owner', 'admin'],
   'owner.manage': ['owner'],
   'purchasing.grant': ['owner'],
+  'client.read': ['owner', 'admin', 'designer', 'contributor'],
+  'client.edit': ['owner', 'admin', 'designer'],
+  'client.delete': ['owner', 'admin'],
 } as const satisfies Record<string, readonly Role[]>;
 export type Permission = keyof typeof PERMISSIONS;
 export const ALL_PERMISSIONS = Object.keys(PERMISSIONS) as Permission[];

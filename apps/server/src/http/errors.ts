@@ -19,6 +19,7 @@ const STATUS: Record<ErrorCode, number> = {
   'last-owner': 409,
   'already-member': 409,
   'name-mismatch': 409,
+  conflict: 409,
   'too-many-requests': 429,
   internal: 500,
 };

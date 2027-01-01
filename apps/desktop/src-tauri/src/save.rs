@@ -32,16 +32,26 @@ fn choose_path(app: &AppHandle, name: &str) -> Option<PathBuf> {
     if let Some(folder) = crate::selbsttest::ordner_ohne_dialog() {
         return Some(folder.join(name));
     }
+    let (kind, extension) = file_kind(name);
     let dialog = app
         .dialog()
         .file()
         .set_file_name(name)
-        .add_filter("INTERIOR STUDIO", &["istudio"]);
+        .add_filter(kind, &[extension]);
     #[cfg(feature = "selbsttest")]
     let dialog = dialog.set_directory(crate::selbsttest::dialog_ordner());
     dialog
         .blocking_save_file()
         .and_then(|path| path.into_path().ok())
+}
+
+/// Projekte, oder die Auskunft über einen Kunden. Anderes speichert die App nicht.
+fn file_kind(name: &str) -> (&'static str, &'static str) {
+    if name.ends_with(".json") {
+        ("JSON", "json")
+    } else {
+        ("INTERIOR STUDIO", "istudio")
+    }
 }
 
 /// Schlüssel für die Oberfläche. Die Texte dazu stehen in `texts.ts`.
@@ -73,9 +83,16 @@ fn write_whole(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
 
 #[cfg(test)]
 mod tests {
-    use super::{error_code, write_whole};
+    use super::{error_code, file_kind, write_whole};
     use std::fs;
     use std::io::{Error, ErrorKind};
+
+    #[test]
+    fn waehlt_die_dateiart_nach_dem_namen() {
+        assert_eq!(file_kind("2027-001 Küche.istudio").1, "istudio");
+        assert_eq!(file_kind("Kim Beispiel.json").1, "json");
+        assert_eq!(file_kind("programm.exe").1, "istudio");
+    }
 
     #[test]
     fn ersetzt_eine_datei_vollstaendig_und_laesst_nichts_liegen() {

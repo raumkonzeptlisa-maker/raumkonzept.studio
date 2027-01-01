@@ -1,26 +1,30 @@
 import {
   openDocument,
   replay,
+  type Client,
   type OpenResult,
   type Patch,
   type Project,
   type ProjectDocument,
 } from '@interior-studio/core';
-import { openDB, type DBSchema, type IDBPDatabase } from 'idb';
+import { IndexedDbClientStore, type ClientRegister } from './client-store';
+import { ConflictError, DURABLE, openDatabase, settle, type Connection } from './database';
 
 /** Ein Projekt in der Übersicht, ohne das ganze Dokument zu laden. */
-export type ProjectSummary = Pick<Project, 'id' | 'number' | 'title' | 'status' | 'updatedAt'>;
-
-/** Der Stand im Speicher ist ein anderer als erwartet, etwa durch einen zweiten Tab. */
-export class ConflictError extends Error {
-  override name = 'ConflictError';
-}
+export type ProjectSummary = Pick<
+  Project,
+  'id' | 'number' | 'title' | 'status' | 'statusBeforeArchive' | 'updatedAt'
+> & {
+  client?: Pick<Client, 'name' | 'company' | 'orgId' | 'orgClientId' | 'deviceClientId'>;
+};
 
 /** Ein Ladeergebnis. `head` ist die Nummer der letzten gespeicherten Änderung. */
 export type LoadResult = { status: 'not-found' } | (OpenResult & { head: number });
 
 /** Gemeinsame Schnittstelle für Browser (IndexedDB) und später Desktop (SQLite). */
 export interface ProjectStore {
+  /** Das Kundenverzeichnis auf diesem Gerät. */
+  readonly clients: ClientRegister;
   list(): Promise<ProjectSummary[]>;
   load(id: string): Promise<LoadResult>;
   /** Legt ein Projekt an. Gibt es die Kennung schon, folgt ein ConflictError. */
@@ -37,34 +41,23 @@ export interface ProjectStore {
   remove(id: string): Promise<void>;
 }
 
-interface Schema extends DBSchema {
-  projects: { key: string; value: ProjectSummary & { head: number } };
-  documents: { key: string; value: { id: string; head: number; document: unknown } };
-  journal: {
-    key: [project: string, head: number];
-    value: { project: string; head: number; patches: Patch[] };
-  };
-}
-
 const ALL = ['projects', 'documents', 'journal'] as const;
 /** Nach so vielen Einträgen wird das Journal in einen vollständigen Stand überführt. */
 const JOURNAL_LIMIT = 200;
-/** „strict“ wartet, bis die Daten auf dem Datenträger liegen, auch bei einem Systemabsturz. */
-const DURABLE = { durability: 'strict' } as const;
-
-export async function openProjectStore(name = 'interior-studio'): Promise<IndexedDbProjectStore> {
-  const db = await openDB<Schema>(name, 1, {
-    upgrade(database) {
-      database.createObjectStore('projects', { keyPath: 'id' });
-      database.createObjectStore('documents', { keyPath: 'id' });
-      database.createObjectStore('journal', { keyPath: ['project', 'head'] });
-    },
-  });
-  return new IndexedDbProjectStore(db);
+/** `onBlocked` meldet, dass ein Fenster mit einer älteren Programmversion den Umbau aufhält. */
+export async function openProjectStore(
+  name = 'interior-studio',
+  onBlocked?: () => void,
+): Promise<IndexedDbProjectStore> {
+  return new IndexedDbProjectStore(await openDatabase(name, onBlocked));
 }
 
 export class IndexedDbProjectStore implements ProjectStore {
-  constructor(private readonly db: IDBPDatabase<Schema>) {}
+  readonly clients: ClientRegister;
+
+  constructor(private readonly db: Connection) {
+    this.clients = new IndexedDbClientStore(db);
+  }
 
   async list(): Promise<ProjectSummary[]> {
     return this.db.getAll('projects');
@@ -160,28 +153,6 @@ export class IndexedDbProjectStore implements ProjectStore {
   }
 }
 
-/** Führt alles in einer Transaktion aus: Entweder wird alles geschrieben oder nichts. */
-async function settle<T>(
-  tx: { done: Promise<void>; abort(): void },
-  action: () => Promise<T>,
-): Promise<T> {
-  // Scheitert die Aktion, wird auch `done` abgelehnt. Gemeldet wird der ursprüngliche Fehler.
-  tx.done.catch(() => undefined);
-  let result: T;
-  try {
-    result = await action();
-  } catch (error) {
-    try {
-      tx.abort();
-    } catch {
-      // Der Browser hat die Transaktion schon selbst abgebrochen.
-    }
-    throw error;
-  }
-  await tx.done;
-  return result;
-}
-
 function expectHead(actual: number | undefined, expected: number): number {
   if (actual !== expected) throw new ConflictError(`Kopf ${actual} statt ${expected}`);
   return expected;
@@ -190,8 +161,28 @@ function expectHead(actual: number | undefined, expected: number): number {
 function summaryOf(document: ProjectDocument): ProjectSummary {
   const project = document.entities.projects[document.projectId];
   if (!project) throw new Error('Das Dokument enthält sein Projekt nicht.');
-  const { id, number, title, status, updatedAt } = project;
-  return { id, number, title, status, updatedAt };
+  const { id, number, title, status, statusBeforeArchive, clientId, updatedAt } = project;
+  const client = clientId === undefined ? undefined : document.entities.clients[clientId];
+  return {
+    id,
+    number,
+    title,
+    status,
+    updatedAt,
+    ...(statusBeforeArchive && { statusBeforeArchive }),
+    ...(client && { client: clientSummaryOf(client) }),
+  };
+}
+
+function clientSummaryOf(client: Client): NonNullable<ProjectSummary['client']> {
+  const { name, company, orgId, orgClientId, deviceClientId } = client;
+  return {
+    name,
+    ...(company !== undefined && { company }),
+    ...(orgId !== undefined && { orgId }),
+    ...(orgClientId !== undefined && { orgClientId }),
+    ...(deviceClientId !== undefined && { deviceClientId }),
+  };
 }
 
 const entriesOf = (id: string) => IDBKeyRange.bound([id, 0], [id, Infinity]);

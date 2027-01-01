@@ -5,6 +5,7 @@ import {
   char,
   check,
   index,
+  integer,
   jsonb,
   pgTable,
   pgView,
@@ -70,6 +71,35 @@ export const invitation = pgTable(
   (table) => [
     uniqueIndex().on(table.orgId, table.email),
     check('invitation_role_check', sql`${table.role} IN (${roleList})`),
+  ],
+);
+
+/** Kundenverzeichnis des Studios. Leere Angaben stehen als leerer Text darin. */
+export const client = pgTable(
+  'client',
+  {
+    orgId: orgId(),
+    id: uuid('id').notNull(),
+    /** Zählt mit jeder Änderung und verrät gleichzeitiges Bearbeiten. */
+    version: integer('version').notNull().default(1),
+    archived: boolean('archived').notNull().default(false),
+    kind: text('kind', { enum: ['private', 'business'] }).notNull(),
+    name: text('name').notNull(),
+    company: text('company').notNull(),
+    street: text('street').notNull(),
+    zip: text('zip').notNull(),
+    city: text('city').notNull(),
+    country: text('country').notNull(),
+    email: text('email').notNull(),
+    phone: text('phone').notNull(),
+    notes: text('notes').notNull(),
+    createdAt,
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    // Mit dem Studio im Schlüssel verrät eine Kennung nie, dass es sie anderswo schon gibt.
+    primaryKey({ columns: [table.orgId, table.id] }),
+    check('client_kind_check', sql`${table.kind} IN ('private', 'business')`),
   ],
 );
 

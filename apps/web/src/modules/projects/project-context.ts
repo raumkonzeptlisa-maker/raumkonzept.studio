@@ -1,11 +1,13 @@
 import type { Project, ProjectDocument } from '@interior-studio/core';
-import type { ProjectSession, SessionState } from '@interior-studio/io';
+import type { ClientRegister, ProjectSession, SessionState } from '@interior-studio/io';
 import { createContext, use, useSyncExternalStore } from 'react';
 
 interface OpenProject {
   session: ProjectSession;
   /** Nummern der anderen Projekte, denn jede darf nur einmal vorkommen. */
   otherNumbers: ReadonlySet<string>;
+  /** Das Kundenverzeichnis auf diesem Gerät. */
+  clients: ClientRegister;
 }
 
 export const ProjectContext = createContext<OpenProject | undefined>(undefined);

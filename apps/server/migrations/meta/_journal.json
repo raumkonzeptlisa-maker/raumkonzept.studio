@@ -15,6 +15,13 @@
       "when": 1798836053764,
       "tag": "0001_sperre",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798844618330,
+      "tag": "0002_kunden",
+      "breakpoints": true
     }
   ]
 }

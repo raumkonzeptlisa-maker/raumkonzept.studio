@@ -9,6 +9,8 @@ import { HealthController } from './http/health.controller';
 import { SessionGuard } from './http/session.guard';
 import { Mailer } from './mailer';
 import { createAuth } from './modules/identity/auth';
+import { ClientsController } from './modules/clients/clients.controller';
+import { ClientsService } from './modules/clients/clients.service';
 import { AuthController } from './modules/identity/auth.controller';
 import { IdentityService } from './modules/identity/identity.service';
 import { InvitationsService } from './modules/orgs/invitations.service';
@@ -25,7 +27,7 @@ class AppModule implements OnApplicationShutdown {
     const mailer = new Mailer(config.MAIL_FOLDER);
     return {
       module: AppModule,
-      controllers: [HealthController, AuthController, OrgsController],
+      controllers: [HealthController, AuthController, OrgsController, ClientsController],
       providers: [
         { provide: CONFIG, useValue: config },
         { provide: Mailer, useValue: mailer },
@@ -33,6 +35,7 @@ class AppModule implements OnApplicationShutdown {
         { provide: AUTH, useFactory: () => createAuth(config, mailer) },
         { provide: APP_GUARD, useClass: SessionGuard },
         { provide: APP_FILTER, useClass: ErrorFilter },
+        ClientsService,
         IdentityService,
         InvitationsService,
         OrgAccess,

@@ -1,5 +1,5 @@
 import { applyPatches, enablePatches, produceWithPatches, type Patch } from 'immer';
-import { apply, CommandError, type Command } from './commands';
+import { apply, CommandError, type Command, type Touched } from './commands';
 import { allReferences, referencesOf, targetExists } from './references';
 import { documentSchema, entitySchemas, type ProjectDocument } from './schema';
 
@@ -35,12 +35,12 @@ export function startHistory(document: ProjectDocument): History {
  * bleibt gültig. Ändert der Befehl nichts, kommt derselbe Stand zurück.
  */
 export function execute(history: History, command: Command, at: string): History {
-  let touched: ReturnType<typeof apply>;
+  let touched: Touched = [];
   const [document, patches, inverse] = produceWithPatches(history.document, (draft) => {
     touched = apply(draft as ProjectDocument, command, at);
   });
-  if (!touched) return history;
-  check(document, touched);
+  if (touched.length === 0) return history;
+  for (const entity of touched) check(document, entity);
   return {
     document,
     undoable: { step: { command, at, patches, inverse }, rest: history.undoable },
@@ -79,11 +79,8 @@ export function nextRevision(history: History): History {
   return { ...history, document: { ...document, revision: document.revision + 1 } };
 }
 
-/** Prüft nur das geänderte Objekt und seine Verweise, damit große Projekte schnell bleiben. */
-function check(
-  document: ProjectDocument,
-  { table, id }: NonNullable<ReturnType<typeof apply>>,
-): void {
+/** Prüft nur ein geändertes Objekt und seine Verweise, damit große Projekte schnell bleiben. */
+function check(document: ProjectDocument, { table, id }: Touched[number]): void {
   const entity = Object.hasOwn(document.entities[table], id)
     ? document.entities[table][id]
     : undefined;

@@ -1,13 +1,17 @@
 import type { DockviewApi } from 'dockview-react';
 import type { FunctionComponent } from 'react';
+import { ClientPanel } from './ClientPanel';
 import { HistoryPanel } from './HistoryPanel';
 import { LevelsPanel } from './LevelsPanel';
 import { ProjectDataPanel } from './ProjectDataPanel';
+import { RoomsPanel } from './RoomsPanel';
 
 /** Alle Panels. Ein neues Panel wird nur hier eingetragen. */
 export const PANELS: Record<string, { title: string; component: FunctionComponent }> = {
   data: { title: 'Projektdaten', component: ProjectDataPanel },
+  client: { title: 'Kunde', component: ClientPanel },
   levels: { title: 'Geschosse', component: LevelsPanel },
+  rooms: { title: 'Räume', component: RoomsPanel },
   history: { title: 'Verlauf', component: HistoryPanel },
 };
 
@@ -17,11 +21,16 @@ const DEFAULT_LAYOUTS: Record<WorkspaceId, (api: DockviewApi) => void> = {
   project: (api) => {
     addPanel(api, 'data');
     addPanel(api, 'levels', { referencePanel: 'data', direction: 'right' });
-    addPanel(api, 'history', { referencePanel: 'levels', direction: 'below' });
-    api.getPanel('levels')?.api.setSize({ width: Math.round(api.width * 0.4) });
+    addPanel(api, 'client', { referencePanel: 'data', direction: 'below' });
+    addPanel(api, 'rooms', { referencePanel: 'levels', direction: 'below' });
+    addPanel(api, 'history', { referencePanel: 'rooms', direction: 'below' });
+    api.getPanel('levels')?.api.setSize({ width: Math.round(api.width * 0.45) });
     api.getPanel('data')?.api.setActive();
   },
 };
+
+/** Panels der ersten Programmversion. Gespeicherte Anordnungen von dort nennen sie nicht. */
+const FIRST_PANELS = ['data', 'levels', 'history'];
 
 const key = (workspace: WorkspaceId) => `interior-studio.layout.${workspace}`;
 
@@ -36,13 +45,22 @@ export function resetLayout(api: DockviewApi, workspace: WorkspaceId): void {
   DEFAULT_LAYOUTS[workspace](api);
 }
 
+type StoredLayout = ReturnType<DockviewApi['toJSON']> & { known?: string[] };
+
 /** Stellt die gespeicherte Anordnung her. Passt sie nicht mehr, gilt die Standardanordnung. */
 export function restoreLayout(api: DockviewApi, workspace: WorkspaceId): void {
   const stored = localStorage.getItem(key(workspace));
   if (stored !== null) {
     try {
-      api.fromJSON(JSON.parse(stored));
-      if (api.panels.every((panel) => panel.id in PANELS)) return;
+      const { known = FIRST_PANELS, ...layout } = JSON.parse(stored) as StoredLayout;
+      api.fromJSON(layout);
+      if (api.panels.every((panel) => panel.id in PANELS)) {
+        // Neue Panels erscheinen einmal von selbst. Wer sie ausblendet, behält diese Wahl.
+        const active = api.activePanel;
+        for (const id of Object.keys(PANELS)) if (!known.includes(id)) addPanel(api, id);
+        active?.api.setActive();
+        return;
+      }
     } catch {
       // Gespeichert von einer anderen Programmversion oder beschädigt.
     }
@@ -51,7 +69,10 @@ export function restoreLayout(api: DockviewApi, workspace: WorkspaceId): void {
 }
 
 export function saveLayout(api: DockviewApi, workspace: WorkspaceId): void {
-  localStorage.setItem(key(workspace), JSON.stringify(api.toJSON()));
+  localStorage.setItem(
+    key(workspace),
+    JSON.stringify({ ...api.toJSON(), known: Object.keys(PANELS) }),
+  );
 }
 
 export function togglePanel(api: DockviewApi, id: string): void {

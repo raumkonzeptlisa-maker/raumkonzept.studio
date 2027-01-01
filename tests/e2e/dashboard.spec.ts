@@ -63,7 +63,7 @@ test('suchen, sortieren, duplizieren, archivieren und löschen', async ({ page }
   await expect(titles).toHaveText(['Zahnarztpraxis', 'Atelier (Kopie)']);
   await page.getByLabel('Nach Status filtern').selectOption('Archiviert');
   await expect(titles).toHaveText(['Atelier']);
-  await rowAction(page, 'Atelier', 'Als Entwurf wiederherstellen');
+  await rowAction(page, 'Atelier', 'Wiederherstellen (Entwurf)');
   await page.getByLabel('Nach Status filtern').selectOption('Alle');
   await expect(row(page, 'Atelier')).toContainText('Entwurf');
 
@@ -84,7 +84,7 @@ test('exportieren, als Kopie importieren, ersetzen und nach dem Löschen zurück
   await createProject(page, 'Loft');
   await page.getByRole('button', { name: 'Geschoss hinzufügen' }).click();
   const download = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Exportieren' }).click();
+  await page.getByRole('button', { name: 'Exportieren', exact: true }).click();
   const file = info.outputPath('loft.istudio');
   const result = await download;
   expect(result.suggestedFilename()).toMatch(/^\d{4}-001 Loft\.istudio$/);

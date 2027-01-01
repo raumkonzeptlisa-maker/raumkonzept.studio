@@ -13,6 +13,8 @@ export interface Actor {
   role: Role;
 }
 
+const READ_ONLY: ReadonlySet<Permission> = new Set<Permission>(['org.read', 'client.read']);
+
 /** Einziger Weg der Fachmodule in ein Studio. */
 @Injectable()
 export class OrgAccess {
@@ -29,7 +31,7 @@ export class OrgAccess {
     work: (tx: Transaction, actor: Actor) => Promise<T>,
   ): Promise<T> {
     return this.db.within({ userId: user.id, orgId }, async (tx) => {
-      if (permission !== 'org.read') {
+      if (!READ_ONLY.has(permission)) {
         // Änderungen an einem Studio laufen nacheinander, damit nie der letzte Inhaber verschwindet.
         await tx
           .select({ id: organization.id })
@@ -55,7 +57,7 @@ export class OrgAccess {
 interface AuditEntry {
   orgId: string;
   userId?: string;
-  entityType: 'organization' | 'membership' | 'invitation';
+  entityType: 'organization' | 'membership' | 'invitation' | 'client';
   entityId: string;
   action: string;
   changes?: Record<string, unknown>;

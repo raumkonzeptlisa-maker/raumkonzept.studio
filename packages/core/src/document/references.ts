@@ -18,6 +18,9 @@ export function referencesOf(document: ProjectDocument, table: TableName, id: st
   if (table === 'projects') {
     add('clientId', 'clients', document.entities.projects[id]?.clientId);
   }
+  if (table === 'rooms') {
+    add('levelId', 'levels', document.entities.rooms[id]?.levelId);
+  }
   if (table === 'placements') {
     const placement = document.entities.placements[id];
     add('levelId', 'levels', placement?.levelId);
@@ -30,7 +33,7 @@ export function referencesOf(document: ProjectDocument, table: TableName, id: st
 }
 
 export function allReferences(document: ProjectDocument): Reference[] {
-  return (['projects', 'placements'] as const).flatMap((table) =>
+  return (['projects', 'rooms', 'placements'] as const).flatMap((table) =>
     Object.keys(document.entities[table]).flatMap((id) => referencesOf(document, table, id)),
   );
 }

@@ -1,6 +1,6 @@
 # Server
 
-Anmeldung, Studios und Rollen. Läuft bis Meilenstein 2.5 nur auf dem Entwicklungsrechner und in der CI. **Keine echten Kundendaten eintragen.**
+Anmeldung, Studios, Rollen und das Kundenverzeichnis der Studios. Läuft bis Meilenstein 2.5 nur auf dem Entwicklungsrechner und in der CI. **Keine echten Kundendaten eintragen.**
 
 ## Ausprobieren
 
@@ -37,3 +37,4 @@ Alles liegt in `apps/server/.daten`, auch die Zugangsdaten der Entwicklungsdaten
 2. `pnpm --filter @interior-studio/server migration` erzeugt die Migration.
 3. Darin Zeilensperre, Regel und Rechte ergänzen, wie in `migrations/0001_sperre.sql`. Fehlt etwas, schlägt `tests/isolation.test.ts` fehl.
 4. Zugriff nur über `OrgAccess.within()`.
+5. Im Protokoll nur festhalten, welche Felder sich geändert haben. Persönliche Angaben gehören nicht hinein, sie ließen sich dort nicht mehr löschen.

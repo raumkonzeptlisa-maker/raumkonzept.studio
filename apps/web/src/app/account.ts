@@ -8,6 +8,7 @@ export type Account =
 
 let account: Account = { status: 'loading' };
 let started = false;
+let requests = 0;
 const listeners = new Set<() => void>();
 
 async function load(): Promise<Account> {
@@ -23,9 +24,14 @@ async function load(): Promise<Account> {
 
 /** Fragt den Server neu. Nach jeder Änderung an Anmeldung, Konto oder eigener Rolle nötig. */
 export async function refreshAccount(): Promise<Account> {
-  account = await load();
-  for (const listener of listeners) listener();
-  return account;
+  const request = ++requests;
+  const loaded = await load();
+  // Eine langsame ältere Antwort darf eine neuere nicht überschreiben.
+  if (request === requests) {
+    account = loaded;
+    for (const listener of listeners) listener();
+  }
+  return loaded;
 }
 
 export function useAccount(): Account {

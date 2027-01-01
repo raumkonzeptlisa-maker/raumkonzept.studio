@@ -3,7 +3,7 @@ import { eq } from 'drizzle-orm';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { Database } from '../src/db/database';
-import { appUser, auditLog, invitation, membership, organization } from '../src/db/schema';
+import { appUser, auditLog, client, invitation, membership, organization } from '../src/db/schema';
 
 const urls = inject('urls');
 const db = new Database(urls.istudio_app);
@@ -30,6 +30,20 @@ async function createStudio(name: string) {
       tokenHash: newId().replaceAll('-', '').repeat(2),
       expiresAt: new Date(Date.now() + 60_000),
     });
+    await tx.insert(client).values({
+      orgId,
+      id: newId(),
+      kind: 'private',
+      name: `Kunde von ${name}`,
+      company: '',
+      street: '',
+      zip: '',
+      city: '',
+      country: '',
+      email: '',
+      phone: '',
+      notes: '',
+    });
     await tx.insert(auditLog).values({
       id: newId(),
       orgId,
@@ -49,7 +63,7 @@ beforeAll(async () => {
 });
 
 describe('Studios sind getrennt, auch wenn der Code den Filter vergisst', () => {
-  const tables = { organization, membership, invitation, auditLog };
+  const tables = { organization, membership, invitation, client, auditLog };
 
   it.each(Object.keys(tables) as (keyof typeof tables)[])('%s: nur eigene Zeilen', async (name) => {
     const rows = await db.within(a, (tx) => tx.select().from(tables[name]));
@@ -73,7 +87,13 @@ describe('Studios sind getrennt, auch wenn der Code den Filter vergisst', () => 
         .where(eq(organization.id, b.orgId))
         .returning();
       const removed = await tx.delete(membership).where(eq(membership.orgId, b.orgId)).returning();
-      expect([...changed, ...removed]).toEqual([]);
+      const clients = await tx
+        .update(client)
+        .set({ name: 'X' })
+        .where(eq(client.orgId, b.orgId))
+        .returning();
+      const erased = await tx.delete(client).where(eq(client.orgId, b.orgId)).returning();
+      expect([...changed, ...removed, ...clients, ...erased]).toEqual([]);
     });
     const rows = await db.within(b, (tx) => tx.select().from(organization));
     expect(rows[0]?.name).toBe('Studio B');
@@ -154,7 +174,7 @@ it('jede Tabelle im Schema public hat die Sperre und eine Regel', async () => {
       ) AS scoped
     FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
     WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p')`);
-  expect(rows.length).toBeGreaterThanOrEqual(4);
+  expect(rows.length).toBeGreaterThanOrEqual(5);
   for (const row of rows) {
     expect(row).toEqual({
       name: row.name,

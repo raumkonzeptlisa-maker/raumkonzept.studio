@@ -4,6 +4,9 @@ import { migrate, type Migrations } from '../src/document/migrate';
 import golden from '../../../tests/fixtures/projekt-v1.json';
 import { LATER, LEVEL, PROJECT, SOFA, uid } from './helpers';
 
+/** Die Datei aus Phase 1 kennt noch keine Räume. Ergänzt wird nur die leere Liste. */
+const opened = { ...golden, entities: { ...golden.entities, rooms: {} } };
+
 const copy = () => structuredClone(golden) as any; // eslint-disable-line @typescript-eslint/no-explicit-any
 
 function open(raw: unknown) {
@@ -15,10 +18,11 @@ function open(raw: unknown) {
 describe('Öffnen', () => {
   it('lädt das Golden File v1 und gibt es unverändert zurück', () => {
     const first = open(copy());
-    expect(first.document).toEqual(golden);
+    expect(golden.entities).not.toHaveProperty('rooms');
+    expect(first.document).toEqual(opened);
     expect(first).toMatchObject({ unknownFeatures: [] });
     expect(first).not.toHaveProperty('migratedFrom');
-    expect(open(JSON.parse(JSON.stringify(first.document))).document).toEqual(golden);
+    expect(open(JSON.parse(JSON.stringify(first.document))).document).toEqual(opened);
   });
 
   it('erhält unbekannte Felder und Tabellen auch über Änderungen und Rückgängig hinweg', () => {
@@ -35,7 +39,7 @@ describe('Öffnen', () => {
         placements: { [SOFA]: { materialOverrides: { front: { rev: 2 } } } },
       },
     });
-    expect(undo(after).document).toEqual(golden);
+    expect(undo(after).document).toEqual(opened);
   });
 
   it('ergänzt Tabellen, die eine ältere Datei noch nicht kennt', () => {
