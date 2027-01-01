@@ -5,15 +5,22 @@ mod menu;
 mod save;
 #[cfg(feature = "selbsttest")]
 mod selbsttest;
+mod server;
 
 fn main() {
-    let builder = tauri::Builder::default().plugin(tauri_plugin_dialog::init());
+    let builder = tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
+        .manage(server::Session::default());
 
     #[cfg(target_os = "macos")]
     let builder = builder.menu(menu::create).on_menu_event(menu::on_event);
 
     #[cfg(not(feature = "selbsttest"))]
-    let builder = builder.invoke_handler(tauri::generate_handler![save::save_file, set_menu_state]);
+    let builder = builder.invoke_handler(tauri::generate_handler![
+        save::save_file,
+        server::server_request,
+        set_menu_state
+    ]);
     #[cfg(feature = "selbsttest")]
     let builder = selbsttest::install(builder);
 

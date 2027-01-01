@@ -41,7 +41,12 @@ export function istErlaubt(ausdruck) {
   };
   const einzeln = () => {
     const teil = teile.shift();
-    if (teil !== '(') return ERLAUBT.has(teil);
+    if (teil !== '(') {
+      if (teile[0] !== 'WITH') return ERLAUBT.has(teil);
+      teile.shift();
+      // Diese Ausnahme gewährt nur zusätzliche Rechte. Andere sind nicht geprüft.
+      return teile.shift() === 'LLVM-exception' && ERLAUBT.has(teil);
+    }
     const ergebnis = oder();
     return teile.shift() === ')' && ergebnis;
   };

@@ -5,6 +5,7 @@ import {
   type Problem,
   type Project,
 } from '@interior-studio/core';
+import type { ErrorCode, Role } from '@interior-studio/contracts';
 import type { Theme } from '@/ui/theme';
 
 /** Texte zu den Schlüsseln aus Kern und Speicher. Der Kern selbst kennt keine Sprache. */
@@ -22,6 +23,33 @@ export const THEME_LABELS: Record<Theme, string> = {
   system: 'Wie das System',
   light: 'Hell',
   dark: 'Dunkel',
+};
+
+export const ROLE_LABELS: Record<Role, string> = {
+  owner: 'Inhaber',
+  admin: 'Verwaltung',
+  designer: 'Gestaltung',
+  contributor: 'Mitarbeit',
+};
+
+export const API_ERRORS: Record<ErrorCode | 'offline', string> = {
+  'invalid-input': 'Diese Angaben sind nicht zulässig.',
+  'not-signed-in': 'Die Anmeldung ist abgelaufen. Bitte neu anmelden.',
+  forbidden: 'Dafür fehlt das Recht.',
+  'second-factor-required': 'Dafür muss zuerst der zweite Faktor eingerichtet werden.',
+  'not-found': 'Das gibt es nicht oder nicht mehr.',
+  'last-owner': 'Ein Studio braucht mindestens eine Person als Inhaber.',
+  'already-member': 'Diese Person gehört schon zum Studio.',
+  'name-mismatch': 'Der Name stimmt nicht überein.',
+  'invitation-invalid': 'Diese Einladung ist abgelaufen, zurückgezogen oder schon benutzt.',
+  'invalid-credentials': 'E-Mail-Adresse oder Passwort stimmt nicht.',
+  'invalid-code': 'Dieser Code stimmt nicht.',
+  'sign-in-expired': 'Diese Anmeldung ist abgelaufen. Bitte von vorn beginnen.',
+  'reset-invalid': 'Dieser Link ist abgelaufen oder schon benutzt.',
+  'sign-in-required': 'Zu dieser Adresse gibt es schon ein Konto. Bitte damit anmelden.',
+  'too-many-requests': 'Zu viele Versuche. Bitte ein paar Minuten warten.',
+  internal: 'Auf dem Server ist ein Fehler aufgetreten. Bitte später erneut versuchen.',
+  offline: 'Der Server ist nicht erreichbar.',
 };
 
 const COMMAND_ERRORS: Record<CommandErrorCode, string> = {

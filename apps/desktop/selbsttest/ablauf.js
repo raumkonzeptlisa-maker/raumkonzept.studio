@@ -1,6 +1,7 @@
 // Läuft im Programmfenster neben der App und bedient sie über ihre Oberfläche.
 (() => {
   const schritt = window.SELBSTTEST_SCHRITT;
+  const zugang = window.SELBSTTEST_ZUGANG;
   const rufe = (befehl, werte) => window.__TAURI_INTERNALS__.invoke(befehl, werte);
   const melden = (text) => rufe('melden', { text });
   const MAC = /Mac/.test(navigator.userAgent);
@@ -85,6 +86,33 @@
     // Zod probiert einmal, ob es Code erzeugen darf, und arbeitet sonst ohne.
     if (ereignis.blockedURI !== 'eval') fehler.push(`CSP: ${ereignis.violatedDirective}`);
   });
+
+  /** Was eine Authenticator-App zu diesem Schlüssel anzeigt (RFC 6238). */
+  async function einmalcode(schluessel) {
+    const bits = [...schluessel]
+      .map((z) => 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'.indexOf(z).toString(2).padStart(5, '0'))
+      .join('');
+    const roh = new Uint8Array(bits.match(/.{8}/g).map((byte) => parseInt(byte, 2)));
+    const art = { name: 'HMAC', hash: 'SHA-1' };
+    const key = await crypto.subtle.importKey('raw', roh, art, false, ['sign']);
+    const zaehler = new DataView(new ArrayBuffer(8));
+    zaehler.setBigUint64(0, BigInt(Math.floor(Date.now() / 30000)));
+    const hash = new DataView(await crypto.subtle.sign('HMAC', key, zaehler.buffer));
+    const zahl = hash.getUint32(hash.getUint8(19) & 15) & 0x7fffffff;
+    return String(zahl % 1000000).padStart(6, '0');
+  }
+  async function melde_an() {
+    await klick('a', 'Anmelden');
+    await tippe('E-Mail-Adresse', zugang.email);
+    await tippe('Passwort', zugang.passwort);
+    await klick('button', 'Anmelden');
+  }
+  const code = 'Code aus der Authenticator-App';
+  async function melde_ab() {
+    taste(await element('button', 'Konto von Kim Desktop'), 'Enter');
+    await klick('[role="menuitem"]', 'Abmelden');
+    await element('a', 'Anmelden');
+  }
 
   const schritte = {
     async start() {
@@ -255,6 +283,61 @@
         await ueberschrift('Kurz vor Schluss');
         await gespeichert();
       });
+      await rufe('beenden', { code: 0 });
+    },
+
+    async anmeldung() {
+      await pruefe('Anmelden und zweiten Faktor einrichten', async () => {
+        await melde_an();
+        await ueberschrift('Konto und Sicherheit');
+        await tippe('Passwort', zugang.passwort);
+        await klick('button', 'Zweiten Faktor einrichten');
+        const feld = await bis('Schlüssel', () =>
+          document.querySelector('[data-testid="totp-secret"]'),
+        );
+        const schluessel = feld.textContent.trim();
+        await tippe(code, await einmalcode(schluessel));
+        await klick('button', 'Einrichtung abschließen');
+        await bis('Ersatzcodes', () => document.querySelector('[data-testid="backup-codes"]'));
+        zugang.schluessel = schluessel;
+      });
+      await pruefe('Abmelden, dann mit zweitem Faktor anmelden', async () => {
+        await melde_ab();
+        await melde_an();
+        await tippe(code, await einmalcode(zugang.schluessel));
+        await klick('button', 'Bestätigen');
+        await ueberschrift('Konto und Sicherheit');
+      });
+      await pruefe('Mitglieder des Studios', async () => {
+        await klick('main a', 'Desktop Studio');
+        await bis('Mitglied', () => document.querySelector('tbody')?.textContent.includes('Kim'));
+      });
+      await pruefe('Die Oberfläche kommt nicht an den Sitzungsschlüssel', async () => {
+        const antwort = await rufe('server_request', { method: 'GET', path: 'me', body: null });
+        const alles = JSON.stringify([antwort, document.cookie, { ...localStorage }]);
+        if (antwort.status !== 200 || /token/i.test(alles)) throw new Error('Schlüssel sichtbar');
+      });
+      await pruefe('Fremde Adressen sind gesperrt', async () => {
+        for (const path of ['../x', '@fremd.example', 'me?x=1']) {
+          const grund = await rufe('server_request', { method: 'GET', path, body: null }).then(
+            () => 'erlaubt',
+            (error) => error,
+          );
+          if (grund !== 'invalid-path') throw new Error(`${path}: ${grund}`);
+        }
+      });
+      await rufe('beenden', { code: 0 });
+    },
+
+    async 'nach-der-anmeldung'() {
+      await pruefe('Nach dem Neustart noch angemeldet, dann abmelden', melde_ab);
+      await rufe('beenden', { code: 0 });
+    },
+
+    async 'nach-dem-abmelden'() {
+      await pruefe('Nach dem Abmelden und Neustart nicht mehr angemeldet', () =>
+        element('a', 'Anmelden'),
+      );
       await rufe('beenden', { code: 0 });
     },
 

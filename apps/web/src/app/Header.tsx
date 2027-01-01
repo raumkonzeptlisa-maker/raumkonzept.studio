@@ -1,5 +1,6 @@
 import { SunMoonIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { AccountMenu } from './AccountMenu';
 import { Button } from '@/ui/button';
 import {
   DropdownMenu,
@@ -16,6 +17,7 @@ export function Header({ children }: { children: ReactNode }) {
   return (
     <header className="flex min-h-12 flex-wrap items-center gap-x-4 gap-y-1 border-b bg-surface px-4 py-1.5">
       {children}
+      <AccountMenu />
       <ThemeMenu />
     </header>
   );

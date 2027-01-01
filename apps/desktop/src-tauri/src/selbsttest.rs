@@ -9,6 +9,7 @@ use tauri::{AppHandle, Builder, WebviewWindow, Wry};
 pub fn install(builder: Builder<Wry>) -> Builder<Wry> {
     builder.plugin(script()).invoke_handler(tauri::generate_handler![
         crate::save::save_file,
+        crate::server::server_request,
         crate::set_menu_state,
         melden,
         beenden,
@@ -28,8 +29,11 @@ fn script() -> TauriPlugin<Wry> {
     let schritt = std::env::var("SELBSTTEST_SCHRITT").unwrap_or_default();
     let datei = std::env::var_os("SELBSTTEST_SKRIPT").expect("SELBSTTEST_SKRIPT fehlt");
     let ablauf = std::fs::read_to_string(datei).expect("Ablauf nicht lesbar");
+    let zugang = std::env::var("SELBSTTEST_ZUGANG").unwrap_or_else(|_| "{}".into());
     PluginBuilder::new("selbsttest")
-        .js_init_script(format!("window.SELBSTTEST_SCHRITT = {schritt:?};\n{ablauf}"))
+        .js_init_script(format!(
+            "window.SELBSTTEST_SCHRITT = {schritt:?};\nwindow.SELBSTTEST_ZUGANG = {zugang};\n{ablauf}"
+        ))
         .build()
 }
 

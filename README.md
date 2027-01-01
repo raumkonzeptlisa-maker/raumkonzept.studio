@@ -1,7 +1,7 @@
 # INTERIOR STUDIO
 
 Professionelle Interior-Design- und 3D-Planungssoftware (Web zuerst, Desktop später).
-Stand: **Phase 1, Meilenstein 1.6** (Desktop-App auf macOS und Windows geprüft). Projekte lassen sich anlegen, bearbeiten, lokal speichern sowie als `.istudio`-Datei exportieren und importieren. Zeichnen, 3D, Kunden und Kalkulation gibt es noch nicht.
+Stand: **Phase 2, Meilenstein 2.1** (Server mit Anmeldung, Studios und Rollen, nur zum Entwickeln). Projekte lassen sich anlegen, bearbeiten, lokal speichern sowie als `.istudio`-Datei exportieren und importieren. Ein Konto ist dafür nicht nötig, Projekte liegen weiter nur auf dem Gerät. Zeichnen, 3D, Kunden und Kalkulation gibt es noch nicht.
 
 Grundlage ist die freigegebene [Architektur v0.5](docs/architektur/README.md). Entscheidungen stehen unter `docs/adr/`.
 
@@ -10,6 +10,8 @@ Grundlage ist die freigegebene [Architektur v0.5](docs/architektur/README.md). E
 ```
 apps/web/                   Web-App, später auch Oberfläche der Desktop-App
 apps/desktop/               Desktop-App mit Tauri, zeigt apps/web
+apps/server/                Server: Anmeldung, Studios, Rollen
+packages/contracts/         gemeinsame Datenformen und Rechtetabelle von Server und App
 packages/core/              Rechenkern ohne Oberfläche
 packages/io/                Speichern, Import und Export
 tests/e2e/                  Abläufe im echten Browser
@@ -30,6 +32,7 @@ docs/                       Architektur, Entscheidungsnotizen (ADR), Messprotoko
 | --------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
 | `pnpm install`                                | Abhängigkeiten installieren                                                                                          |
 | `pnpm dev`                                    | App zum Entwickeln starten                                                                                           |
+| `pnpm dev:server`                             | Server mit Datenbank zum Entwickeln starten, siehe [Anleitung](apps/server/README.md)                                |
 | `pnpm build`                                  | App für die Auslieferung bauen                                                                                       |
 | `pnpm e2e`                                    | Browsertests, vorher `pnpm build` und einmalig `pnpm --filter @interior-studio/e2e exec playwright install chromium` |
 | `pnpm --filter @interior-studio/core messung` | Leistung des Dokumentkerns messen, nur lokal                                                                         |

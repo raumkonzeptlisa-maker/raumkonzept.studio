@@ -1,6 +1,8 @@
 import { defineConfig, devices } from '@playwright/test';
+import { SERVER_FOLDER } from './server';
 
 const url = 'http://localhost:4173';
+const API_PORT = '4181';
 
 /** `E2E_FIREFOX=1` nutzt ein installiertes Firefox, ohne einen Testbrowser herunterzuladen. */
 const firefox = process.env.E2E_FIREFOX === '1';
@@ -19,9 +21,20 @@ export default defineConfig({
     locale: 'de-DE',
     baseURL: url,
   },
-  webServer: {
-    command: 'pnpm --filter @interior-studio/web preview',
-    url,
-    reuseExistingServer: !process.env.CI,
-  },
+  webServer: [
+    {
+      command: 'pnpm --filter @interior-studio/web preview',
+      url,
+      env: { API_PORT },
+      reuseExistingServer: !process.env.CI,
+    },
+    {
+      // Der echte Server mit eigener Datenbank, getrennt von den Entwicklungsdaten.
+      command: 'pnpm --filter @interior-studio/server dev',
+      url: `http://127.0.0.1:${API_PORT}/api/health`,
+      env: { PORT: API_PORT, PUBLIC_URL: url, DEV_FOLDER: SERVER_FOLDER },
+      reuseExistingServer: !process.env.CI,
+      gracefulShutdown: { signal: 'SIGTERM', timeout: 10_000 },
+    },
+  ],
 });

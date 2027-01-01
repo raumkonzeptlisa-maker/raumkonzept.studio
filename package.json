@@ -10,6 +10,8 @@
   },
   "scripts": {
     "dev": "pnpm --filter @interior-studio/web dev",
+    "dev:server": "pnpm --filter @interior-studio/server dev",
+    "studio": "pnpm --filter @interior-studio/server cli",
     "build": "pnpm --filter @interior-studio/web build",
     "e2e": "pnpm --filter @interior-studio/e2e e2e",
     "lizenzen": "node tools/lizenzen.js",

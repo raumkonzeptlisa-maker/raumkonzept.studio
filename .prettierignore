@@ -7,3 +7,6 @@ playwright-report
 test-results
 apps/desktop/src-tauri/target
 apps/desktop/src-tauri/gen
+apps/server/migrations/meta
+apps/server/.daten
+tests/e2e/.daten

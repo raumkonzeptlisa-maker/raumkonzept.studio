@@ -1,5 +1,6 @@
 /* Prüft das gebaute Programm: node selbsttest/run.js <Programmdatei> */
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -17,13 +18,14 @@ mkdirSync(path.join(ordner, 'gesperrt'), { mode: 0o555 });
 const schreibe = (text) => process.stdout.write(`${text}\n`);
 
 /** Startet das Programm. `beiZeile` sieht jede Meldung und darf es hart beenden. */
-async function starte(schritt, beiZeile = () => {}) {
+async function starte(schritt, beiZeile = () => {}, zugang = {}) {
   const kind = spawn(programm, [], {
     env: {
       ...process.env,
       SELBSTTEST_SCHRITT: schritt,
       SELBSTTEST_ORDNER: ordner,
       SELBSTTEST_SKRIPT: path.join(import.meta.dirname, 'ablauf.js'),
+      SELBSTTEST_ZUGANG: JSON.stringify(zugang),
     },
     stdio: ['ignore', 'pipe', 'inherit'],
   });
@@ -36,6 +38,68 @@ async function starte(schritt, beiZeile = () => {}) {
   const code = await new Promise((fertig) => kind.on('close', fertig));
   clearTimeout(frist);
   return { code, zeilen };
+}
+
+/** Muss beim Bauen als ISTUDIO_SERVER_URL gesetzt gewesen sein. */
+const SERVER = 'http://127.0.0.1:4199';
+const SERVER_ORDNER = path.join(import.meta.dirname, '../../server');
+
+/** Startet den echten Server mit leerer Datenbank und legt ein Konto an, wie es ein Browser tut. */
+async function starteServer() {
+  const daten = path.join(ordner, 'server');
+  const kind = spawn(process.execPath, ['--import', 'tsx', 'scripts/dev.ts'], {
+    cwd: SERVER_ORDNER,
+    env: {
+      ...process.env,
+      DEV_FOLDER: daten,
+      PORT: '4199',
+      PUBLIC_URL: SERVER,
+    },
+    stdio: ['ignore', 'ignore', 'inherit'],
+  });
+  const ende = new Promise((fertig) => kind.on('close', fertig));
+  const beenden = async () => {
+    kind.kill('SIGTERM');
+    await ende;
+  };
+  try {
+    for (let i = 0; ; i++) {
+      const bereit = await fetch(`${SERVER}/api/health`).then(
+        (antwort) => antwort.ok,
+        () => false,
+      );
+      if (bereit) break;
+      erwarte(i < 120 && kind.exitCode === null, 'Der Server startet nicht');
+      await warte(500);
+    }
+    const zugang = { email: 'desktop@test.invalid', passwort: randomBytes(12).toString('hex') };
+    const ausgabe = execFileSync(
+      process.execPath,
+      [
+        `--env-file=${path.join(daten, 'umgebung.env')}`,
+        '--import',
+        'tsx',
+        'src/cli.ts',
+        'studio-anlegen',
+        'Desktop Studio',
+        zugang.email,
+      ],
+      { cwd: SERVER_ORDNER, encoding: 'utf8' },
+    );
+    const antwort = await fetch(`${SERVER}/api/invitations/accept`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', origin: SERVER },
+      body: JSON.stringify({
+        token: /einladung\/(\S+)/.exec(ausgabe)?.[1],
+        account: { name: 'Kim Desktop', password: zugang.passwort },
+      }),
+    });
+    erwarte(antwort.status === 204, `Konto nicht angelegt: ${antwort.status}`);
+    return { zugang, beenden };
+  } catch (error) {
+    await beenden();
+    throw error;
+  }
 }
 
 function erwarte(bedingung, text) {
@@ -51,6 +115,20 @@ function pruefeExport(unterordner) {
   const inhalt = readFileSync(path.join(ordner, unterordner, dateien[0]));
   erwarte(inhalt.subarray(0, 2).toString() === 'PK', 'Die exportierte Datei ist kein ZIP');
   schreibe(`ok exportierte Datei (${unterordner}): ${name}, ${inhalt.length} Byte`);
+}
+
+async function pruefeAnmeldung() {
+  const server = await starteServer();
+  try {
+    for (const schritt of ['anmeldung', 'nach-der-anmeldung', 'nach-dem-abmelden']) {
+      const { code, zeilen } = await starte(schritt, schreibe, server.zugang);
+      erwarte(code === 0, `${schritt} fehlgeschlagen`);
+      const verraten = zeilen.some((zeile) => zeile.includes(server.zugang.passwort));
+      erwarte(!verraten, 'Passwort in der Ausgabe');
+    }
+  } finally {
+    await server.beenden();
+  }
 }
 
 try {
@@ -93,6 +171,13 @@ try {
     const stand = Number(/^wiederhergestellt (\d+)$/.exec(zeilen.at(-1) ?? '')?.[1]);
     erwarte(stand >= bestaetigt, `Absturz ${i}: bestätigt ${bestaetigt}, gefunden ${zeilen}`);
     schreibe(`ok Absturz ${i}: bestätigt ${bestaetigt}, wiederhergestellt ${stand}`);
+  }
+  // Bis hierher lief alles ohne Server und ohne Konto.
+  if (process.platform === 'win32') {
+    // PostgreSQL startet dort nicht mit Administratorrechten, und die haben die Rechner der CI.
+    schreibe('NICHT GEPRÜFT: Anmeldung unter Windows (ADR-0018)');
+  } else {
+    await pruefeAnmeldung();
   }
   schreibe('Selbsttest bestanden.');
 } catch (error) {

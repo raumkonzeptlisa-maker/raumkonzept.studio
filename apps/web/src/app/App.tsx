@@ -9,6 +9,11 @@ const ProjectPage = lazy(async () => {
   return { default: ProjectPage };
 });
 
+const AccountPages = lazy(async () => {
+  const { AccountPages } = await import('@/modules/account/AccountPages');
+  return { default: AccountPages };
+});
+
 /** Eine Verbindung für die ganze Laufzeit. */
 let connection: Promise<ProjectStore> | undefined;
 
@@ -22,6 +27,14 @@ export function App() {
     connection.then(setStore, () => setFailed(true));
   }, []);
 
+  // Das Konto braucht den lokalen Speicher nicht.
+  if (route.page !== 'dashboard' && route.page !== 'project') {
+    return (
+      <Suspense>
+        <AccountPages route={route} />
+      </Suspense>
+    );
+  }
   if (failed) {
     return (
       <p role="alert" className="max-w-prose p-6 text-base">
