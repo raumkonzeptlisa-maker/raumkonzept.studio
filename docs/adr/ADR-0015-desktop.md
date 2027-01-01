@@ -26,6 +26,7 @@ Die Lizenzprüfung umfasst jetzt auch die rund 230 Rust-Pakete für Windows und 
 
 - 20 von 20 Starts erfolgreich, bedienbar nach 1,5 bis 2,7 Sekunden.
 - Zehnmal beim Schreiben hart beendet: keine bestätigte Änderung verloren.
+- Von Hand geprüft und in Ordnung: Sichern über den Dialog, Importieren über die Dateiauswahl, Aussehen.
 - WebGL2 ist vorhanden, WebGPU nicht. Das bestätigt ADR-0010.
 
 Der Selbsttest fand einen Fehler aus Meilenstein 1.5: Ein Klick auf „Projekt anlegen“, bevor die Liste geladen war, schlug eine schon vergebene Nummer vor. Er ist behoben und hat einen eigenen Browsertest.
