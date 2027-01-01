@@ -3,12 +3,16 @@
   "private": true,
   "type": "module",
   "version": "0.0.0",
-  "description": "INTERIOR STUDIO - Repository (Phase 2, PA-1: Werkstatt und Prototyp P2)",
+  "description": "INTERIOR STUDIO - Repository",
   "packageManager": "pnpm@12.30.1",
   "engines": {
     "node": ">=22"
   },
   "scripts": {
+    "dev": "pnpm --filter @interior-studio/web dev",
+    "build": "pnpm --filter @interior-studio/web build",
+    "e2e": "pnpm --filter @interior-studio/e2e e2e",
+    "lizenzen": "node tools/lizenzen.js",
     "test": "pnpm -r --if-present test",
     "lint": "eslint .",
     "format": "prettier --write .",

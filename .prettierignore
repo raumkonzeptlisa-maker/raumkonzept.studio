@@ -3,3 +3,7 @@ dist
 pnpm-lock.yaml
 prototypes/*/data/*.json
 dist-web
+playwright-report
+test-results
+apps/desktop/src-tauri/target
+apps/desktop/src-tauri/gen

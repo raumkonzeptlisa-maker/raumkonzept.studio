@@ -1,0 +1,35 @@
+[package]
+name = "interior-studio"
+version = "0.1.0"
+description = "INTERIOR STUDIO"
+edition = "2024"
+publish = false
+
+[features]
+# Baut die Prüfung aus `selbsttest/` ein. Nie für ausgelieferte Programme.
+selbsttest = ["dep:objc2", "dep:objc2-foundation"]
+
+[build-dependencies]
+tauri-build = { version = "=2.8.1", features = [] }
+
+[dependencies]
+percent-encoding = "2"
+tauri = { version = "=2.13.1", features = [] }
+tauri-plugin-dialog = "2"
+
+# Nur für den Selbsttest: bedient Menü, Tastatur und Dialog von macOS.
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = { version = "0.6", optional = true }
+objc2-foundation = { version = "0.3", optional = true, default-features = false, features = [
+    "std",
+    "NSArray",
+    "NSGeometry",
+    "NSString",
+    "objc2-core-foundation",
+] }
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = "s"
+strip = true

@@ -1,0 +1,14 @@
+{
+  "name": "@interior-studio/tools",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Regeln und Prüfungen für das Repository",
+  "scripts": {
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "eslint": "10.17.0",
+    "vitest": "5.1.2"
+  }
+}

@@ -1,5 +1,6 @@
 # Dokumentation
 
+- `architektur/` [Architektur v0.5](architektur/README.md), freigegeben am 1. Januar 2027
 - `adr/` Entscheidungsnotizen (Architecture Decision Records)
 - `messprotokolle/` Rechnerdaten der Geräte, auf denen gemessen wurde
 - Die Spezifikation (Architektur v0.4.1) liegt als Dokument in Claude. **Noch nicht abgelegt:** Bitte dort

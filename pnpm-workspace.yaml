@@ -1,4 +1,8 @@
 packages:
+  - 'apps/*'
+  - 'packages/*'
   - 'prototypes/*'
+  - 'tests/e2e'
+  - 'tools'
 allowBuilds:
   esbuild: true

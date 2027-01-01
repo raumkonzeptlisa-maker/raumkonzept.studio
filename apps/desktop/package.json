@@ -1,0 +1,15 @@
+{
+  "name": "@interior-studio/desktop",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Desktop-Hülle mit Tauri um die Web-App",
+  "scripts": {
+    "dev": "tauri dev",
+    "build": "tauri build",
+    "selbsttest": "node selbsttest/run.js"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "2.13.1"
+  }
+}

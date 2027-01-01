@@ -1,0 +1,16 @@
+{
+  "name": "@interior-studio/e2e",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Abläufe im echten Browser",
+  "scripts": {
+    "e2e": "playwright test",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
+    "@playwright/test": "1.66.1",
+    "@types/node": "^22.0.0"
+  }
+}

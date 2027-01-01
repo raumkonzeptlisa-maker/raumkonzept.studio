@@ -1,0 +1,113 @@
+{
+  "schemaVersion": 1,
+  "projectId": "01941f29-7c00-7000-8000-000000000001",
+  "revision": 7,
+  "requiredFeatures": [],
+  "settings": {
+    "locale": "de-DE",
+    "currency": "EUR",
+    "taxProfile": "DE",
+    "lengthDisplay": "mm",
+    "areaRule": "clear",
+    "futureSetting": true
+  },
+  "catalogPins": [
+    {
+      "kind": "product",
+      "id": "01941f29-7c00-7000-8000-000000000064",
+      "rev": 1,
+      "hash": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    {
+      "kind": "material",
+      "id": "01941f29-7c00-7000-8000-000000000065",
+      "rev": 2,
+      "hash": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+    }
+  ],
+  "futureField": {
+    "behalten": [1, 2, 3]
+  },
+  "entities": {
+    "projects": {
+      "01941f29-7c00-7000-8000-000000000001": {
+        "id": "01941f29-7c00-7000-8000-000000000001",
+        "type": "project",
+        "number": "2027-001",
+        "title": "Golden File v1 (Testdaten)",
+        "status": "offer",
+        "clientId": "01941f29-7c00-7000-8000-00000000000a",
+        "priceDate": "2027-01-01",
+        "notes": "Umlaute: äöüß",
+        "createdAt": "2027-01-01T09:00:00Z",
+        "updatedAt": "2027-01-01T09:00:00Z",
+        "ext": {
+          "beispiel.addon": {
+            "wert": 42
+          }
+        }
+      }
+    },
+    "clients": {
+      "01941f29-7c00-7000-8000-00000000000a": {
+        "id": "01941f29-7c00-7000-8000-00000000000a",
+        "type": "client",
+        "name": "Muster, Erika (Testdaten)",
+        "address": {
+          "street": "Musterstraße 1",
+          "zip": "10115",
+          "city": "Berlin",
+          "country": "DE"
+        },
+        "email": "erika@example.test",
+        "createdAt": "2027-01-01T09:00:00Z",
+        "updatedAt": "2027-01-01T09:00:00Z"
+      }
+    },
+    "levels": {
+      "01941f29-7c00-7000-8000-000000000002": {
+        "id": "01941f29-7c00-7000-8000-000000000002",
+        "type": "level",
+        "name": "Erdgeschoss",
+        "elevation": 0,
+        "height": 2500,
+        "createdAt": "2027-01-01T09:00:00Z",
+        "updatedAt": "2027-01-01T09:00:00Z"
+      }
+    },
+    "placements": {
+      "01941f29-7c00-7000-8000-000000000003": {
+        "id": "01941f29-7c00-7000-8000-000000000003",
+        "type": "placement",
+        "levelId": "01941f29-7c00-7000-8000-000000000002",
+        "ref": {
+          "id": "01941f29-7c00-7000-8000-000000000064",
+          "rev": 1
+        },
+        "transform": {
+          "position": [1000.1, 500, 0],
+          "rotation": 90
+        },
+        "config": {
+          "breite": 2895,
+          "farbe": "weiß"
+        },
+        "materialOverrides": {
+          "front": {
+            "id": "01941f29-7c00-7000-8000-000000000065",
+            "rev": 2
+          }
+        },
+        "createdAt": "2027-01-01T09:00:00Z",
+        "updatedAt": "2027-01-01T09:00:00Z"
+      }
+    },
+    "futureTable": {
+      "01941f29-7c00-7000-8000-000000000032": {
+        "id": "01941f29-7c00-7000-8000-000000000032",
+        "type": "future",
+        "x": 1
+      }
+    }
+  }
+}

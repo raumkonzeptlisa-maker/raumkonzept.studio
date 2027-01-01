@@ -1,0 +1,23 @@
+{
+  "name": "@interior-studio/core",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Rechenkern ohne Oberfläche",
+  "exports": "./src/index.ts",
+  "scripts": {
+    "test": "vitest run",
+    "messung": "tsx scripts/messung.ts",
+    "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.tests.json"
+  },
+  "dependencies": {
+    "immer": "11.2.26",
+    "uuid": "14.0.3",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "tsx": "^4.0.0",
+    "vitest": "5.1.2"
+  }
+}
