@@ -18,6 +18,11 @@ jobs:
       - run: pnpm run test
       - run: pnpm run lizenzen
   browser:
+    # Nur auf diesem Testbranch: Der Fehler tritt nicht bei jedem Lauf auf.
+    strategy:
+      fail-fast: false
+      matrix:
+        lauf: [1, 2, 3, 4, 5]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
