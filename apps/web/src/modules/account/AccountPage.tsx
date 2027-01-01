@@ -1,13 +1,24 @@
 import { needsSecondFactor, type Me } from '@interior-studio/contracts';
+import { useEffect } from 'react';
 import { refreshAccount } from '@/app/account';
 import { api } from '@/app/api';
-import { orgHref } from '@/app/route';
+import { ACCOUNT_HREF, orgHref, replaceRoute } from '@/app/route';
 import { ROLE_LABELS } from '@/app/texts';
 import { Form, TextField } from './form';
 import { NewPasswordFields, newPassword } from './PasswordFields';
 import { SecondFactorSection } from './SecondFactorSection';
 
-export function AccountPage({ me: { user, memberships } }: { me: Me }) {
+interface AccountPageProps {
+  me: Me;
+  /** Steht für eine andere Adresse ein. Die Seite bleibt dabei stehen und behält alle Eingaben. */
+  redirected: boolean;
+}
+
+export function AccountPage({ me: { user, memberships }, redirected }: AccountPageProps) {
+  useEffect(() => {
+    if (redirected) replaceRoute(ACCOUNT_HREF);
+  }, [redirected]);
+
   return (
     <>
       <h1 className="text-xl font-semibold">Konto und Sicherheit</h1>

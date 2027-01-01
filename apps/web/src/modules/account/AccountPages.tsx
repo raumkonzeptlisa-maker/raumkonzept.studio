@@ -3,7 +3,7 @@ import { useEffect, type ReactNode } from 'react';
 import { useAccount, type Account } from '@/app/account';
 import { Header } from '@/app/Header';
 import { PRODUCT_NAME } from '@/app/product';
-import { ACCOUNT_HREF, DASHBOARD_HREF, replaceRoute, type Route } from '@/app/route';
+import { DASHBOARD_HREF, type Route } from '@/app/route';
 import { API_ERRORS } from '@/app/texts';
 import { Button } from '@/ui/button';
 import { AccountPage } from './AccountPage';
@@ -62,16 +62,11 @@ function Page({ route, account }: { route: Route; account: Account }): ReactNode
   const { me } = account;
   if (route.page === 'org') {
     const org = me.memberships.find(({ orgId }) => orgId === route.id);
+    if (!org) return <p role="alert">{API_ERRORS['not-found']}</p>;
     // Ohne den Pflichtfaktor lehnt der Server alles ab. Dann zuerst zur Einrichtung.
-    if (org && needsSecondFactor(org.role) && !me.user.secondFactor) return <ToAccount />;
-    if (org) return <OrgPage key={org.orgId} me={me} org={org} />;
-    return <p role="alert">{API_ERRORS['not-found']}</p>;
+    if (!needsSecondFactor(org.role) || me.user.secondFactor) {
+      return <OrgPage key={org.orgId} me={me} org={org} />;
+    }
   }
-  if (route.page === 'sign-in') return <ToAccount />;
-  return <AccountPage me={me} />;
-}
-
-function ToAccount() {
-  useEffect(() => replaceRoute(ACCOUNT_HREF), []);
-  return null;
+  return <AccountPage me={me} redirected={route.page !== 'account'} />;
 }

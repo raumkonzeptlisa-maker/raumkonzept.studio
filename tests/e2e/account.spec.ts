@@ -55,10 +55,20 @@ test('vom Einrichtungsbefehl bis zum entfernten Mitglied', async ({ page, browse
   await accept(page, link, 'Kim Beispiel');
   await expect(page).toHaveURL(/#\/konto$/);
   await expect(page.getByText('bleibt der Zugang zum Studio gesperrt')).toBeVisible();
-  await page.getByRole('link', { name: 'Studio Süd' }).click();
-  await expect(page.getByRole('heading', { name: 'Konto und Sicherheit' })).toBeVisible();
-
+  // Das gesperrte Studio führt hierher zurück, ohne begonnene Eingaben zu verwerfen.
   await enter(page.getByLabel('Passwort', { exact: true }), PASSWORD);
+  const back = page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        let changes = 0;
+        window.addEventListener('hashchange', () => ++changes === 2 && resolve());
+      }),
+  );
+  await page.getByRole('link', { name: 'Studio Süd' }).click();
+  await back;
+  await expect(page).toHaveURL(/#\/konto$/);
+  await expect(page.getByLabel('Passwort', { exact: true })).toHaveValue(PASSWORD);
+
   await button(page, 'Zweiten Faktor einrichten').click();
   await expect(page.getByRole('img', { name: 'QR-Code' })).toBeVisible();
   const secret = await page.getByTestId('totp-secret').innerText();
