@@ -1,6 +1,7 @@
 import {
   newId,
   productCopy,
+  type BodyLight,
   type DefinitionData,
   type Material,
   type ProductFields,
@@ -54,16 +55,46 @@ const NEUTRAL = '#b9b2a6';
 
 /** Der Körper eines Artikels: sein Modell, sonst ein Quader in seinen Maßen. */
 export function definitionOf(
-  { name, size, model, variants }: ProductFields,
+  fields: ProductFields,
   variantId: string | undefined,
   productId: string,
 ): DefinitionData | undefined {
+  const { name, size, model, modelPart, variants } = fields;
   if (!size) return undefined;
   const color = variants.find(({ id }) => id === variantId)?.color;
+  const light = lightOf(fields);
+  const common = { name, productId, size, ...(light && { light }) };
   return model
-    ? { kind: 'model', name, productId, size, sha256: model.sha256 }
-    : { kind: 'box', name, productId, size, color: color || NEUTRAL };
+    ? {
+        kind: 'model',
+        ...common,
+        sha256: model.sha256,
+        ...(modelPart && color && { colors: { [modelPart]: color } }),
+      }
+    : { kind: 'box', ...common, color: color || NEUTRAL };
 }
+
+/** Was eine andere Ausführung am Aussehen ändert. */
+export function variantColors(
+  { modelPart, variants }: ProductFields,
+  variantId: string | undefined,
+  kind: 'box' | 'model' | 'other',
+): { color?: string; colors?: Record<string, string | null> } {
+  const color = variants.find(({ id }) => id === variantId)?.color;
+  if (kind === 'box') return { color: color || NEUTRAL };
+  return kind === 'model' && modelPart ? { colors: { [modelPart]: color || null } } : {};
+}
+
+/** Das Licht eines Artikels, wie es am Körper steht. */
+export function lightOf({ light }: ProductFields): BodyLight | undefined {
+  if (!light) return undefined;
+  const { kind, lumens, kelvin, beam, height } = light;
+  return { kind, lumens, kelvin, beam, height };
+}
+
+/** In welcher Höhe ein Artikel aufgestellt wird. */
+export const elevationOf = ({ light, size }: ProductFields, ceiling: number): number =>
+  light?.mount === 'ceiling' && size ? Math.max(0, ceiling - size[2]) : 0;
 
 type MaterialData = Omit<Material, 'id' | 'type' | 'createdAt' | 'updatedAt'>;
 export function materialOf(

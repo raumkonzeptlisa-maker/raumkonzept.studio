@@ -40,6 +40,14 @@ export async function createProject(
   return id;
 }
 
+/** Legt das Beispiel als gewöhnliches Projekt an. Das geschieht nur auf Knopfdruck. */
+export async function createSampleFlat(store: ProjectStore): Promise<string> {
+  const { sampleFlat } = await import('./sample-flat');
+  const document = sampleFlat({ number: suggestNumber(await store.list()), at: now() });
+  await store.create(document);
+  return document.projectId;
+}
+
 /** Öffnet ein Projekt kurz im Hintergrund. Scheitert das, nennt der Fehler den Grund. */
 async function openSession(store: ProjectStore, id: string): Promise<ProjectSession> {
   const result = await ProjectSession.open(store, id);

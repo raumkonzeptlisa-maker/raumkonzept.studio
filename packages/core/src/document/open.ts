@@ -1,6 +1,14 @@
 import { isObject, migrate, type Migrations } from './migrate';
 import { entitySchemas, SCHEMA_VERSION, type ProjectDocument } from './schema';
-import { BOARDS, BODIES, FLOOR_PLAN, PRESENTATIONS, PRODUCTS, UNDERLAYS } from './commands';
+import {
+  BOARDS,
+  BODIES,
+  FLOOR_PLAN,
+  FURNISHING,
+  PRESENTATIONS,
+  PRODUCTS,
+  UNDERLAYS,
+} from './commands';
 import { validateDocument, type Problem } from './validate';
 
 /** Noch leer: Es gibt nur Schema v1. Jede neue Version bringt ihre Migration hier mit. */
@@ -14,6 +22,7 @@ const KNOWN_FEATURES: ReadonlySet<string> = new Set([
   BOARDS,
   PRESENTATIONS,
   UNDERLAYS,
+  FURNISHING,
 ]);
 
 export type OpenResult =

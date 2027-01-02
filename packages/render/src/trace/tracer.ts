@@ -10,6 +10,8 @@ export interface TraceMaterial {
   emission: Triple;
   /** Scheibe: Licht geht gerade hindurch und wird ein wenig gespiegelt. */
   glass: boolean;
+  /** Nummer der Leuchte, zu der die Fläche gehört. Ihr eigenes Licht geht hindurch. */
+  lamp?: number;
   /** Bild und die Abbildung von Bildkoordinaten darauf, spaltenweise wie in Three.js. */
   image?: number;
   transform?: number[];
@@ -93,6 +95,7 @@ export class Tracer {
   private readonly portals: Float64Array;
   private state = 1;
   private through = 1;
+  private lamp = -1;
   private readonly towards = new Float64Array(3);
   // Zwischenwerte in festen Feldern: Ein Bild braucht Milliarden davon, neue Objekte wären zu langsam.
   private readonly surface = new Float64Array(18);
@@ -332,8 +335,8 @@ export class Tracer {
         }
       }
       if (lights.length > 0 && (pick < 0 || pick === lampTurn)) {
-        const light =
-          lights[Math.min(lights.length - 1, Math.floor(this.random() * lights.length))]!;
+        const number = Math.min(lights.length - 1, Math.floor(this.random() * lights.length));
+        const light = lights[number]!;
         this.onSphere();
         let lx = light.position[0] + this.aim[0]! * light.radius - sx;
         let ly = light.position[1] + this.aim[1]! * light.radius - sy;
@@ -351,7 +354,7 @@ export class Tracer {
         if (strength > 0) {
           this.evaluate(lx, ly, lz);
           if (answer[3]! > 0) {
-            strength *= this.visible(sx, sy, sz, lx, ly, lz, away);
+            strength *= this.visible(sx, sy, sz, lx, ly, lz, away, number);
             if (strength > 0)
               this.gather(
                 bounce,
@@ -540,8 +543,10 @@ export class Tracer {
     dy: number,
     dz: number,
     limit: number,
+    lamp = -1,
   ): number {
     this.through = 1;
+    this.lamp = lamp;
     this.towards[0] = dx;
     this.towards[1] = dy;
     this.towards[2] = dz;
@@ -561,6 +566,7 @@ export class Tracer {
   }
   private readonly passes = (at: number): boolean => {
     const material = this.scene.materials[this.scene.materialOf[this.bvh.order[at]!]!]!;
+    if (material.lamp === this.lamp) return false;
     if (!material.glass) return true;
     const { triangles } = this.bvh;
     const k = at * 9;

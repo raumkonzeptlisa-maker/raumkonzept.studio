@@ -1,5 +1,6 @@
 import {
   FURNITURE_TEMPLATES,
+  isBoard,
   boxMesh,
   circle,
   meshProblem,
@@ -22,7 +23,7 @@ import {
 } from '@interior-studio/core';
 import { describe, expect, it } from 'vitest';
 import { attempt } from '../src/app/texts';
-import { furnitureFrom } from '../src/modules/model/AddFurniture';
+import { furnitureFrom } from '../src/modules/model/furniture-search';
 import { partRows, quantityLines } from '../src/modules/model/quantity-table';
 import { addBodyCommand, repeatCommand } from '../src/modules/model/bodies';
 import { defaultCamera, walkingCamera } from '../src/modules/model/ModelCanvas';
@@ -146,7 +147,7 @@ describe('Möbel und Mengen', () => {
       const count = partRows(history.document)
         .slice(1)
         .reduce((sum, row) => sum + Number(row[2]), 0);
-      expect(count).toBe(plan(history).bodies[0]!.parts!.length);
+      expect(count).toBe(plan(history).bodies[0]!.parts!.filter(isBoard).length);
     }
   });
 

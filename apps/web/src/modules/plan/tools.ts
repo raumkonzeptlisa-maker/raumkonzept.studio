@@ -1,5 +1,6 @@
 import {
   againstWall,
+  besideBody,
   atDistance,
   CommandError,
   execute,
@@ -328,6 +329,8 @@ export function dragCommand(
 
 /** So nah an einer Wand rückt ein Körper mit dem Rücken an sie heran. */
 const WALL_REACH = 120;
+/** So nah rastet er neben einem anderen Körper ein. */
+const BODY_REACH = 80;
 
 function moveBody(
   plan: LevelPlan,
@@ -338,8 +341,10 @@ function moveBody(
   const round = (value: number) => Math.round(value / 10) * 10;
   const free: Vec2 = [x + offset[0], y + offset[1]];
   const wall = againstWall(plan, free, definition.size, WALL_REACH);
-  const point = wall?.point ?? [round(free[0]), round(free[1])];
   const rotation = wall?.rotation ?? placement.transform.rotation;
+  const near = wall?.point ?? free;
+  const point = besideBody(plan, placement.id, near, rotation, BODY_REACH, wall !== undefined) ??
+    wall?.point ?? [round(free[0]), round(free[1])];
   if (vec.samePoint(point, [x, y]) && rotation === placement.transform.rotation) return undefined;
   return {
     type: 'updatePlacement',

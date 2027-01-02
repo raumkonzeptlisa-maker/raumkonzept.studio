@@ -1,11 +1,14 @@
 import {
   colorOf,
   planOfLevel,
+  shapeOf,
+  solidMesh,
   turnOf,
   vec,
   type BodyPlan,
   type LevelPlan,
   type Mesh,
+  type Point3,
   type ProjectDocument,
   type Vec2,
 } from '@interior-studio/core';
@@ -367,6 +370,8 @@ export function writeIfc(document: ProjectDocument, { at, names }: IfcOptions): 
     const [width, depth, height] = definition.size;
     const [cos, sin] = turnOf(rotation);
     // Der Ort eines Körpers ist die Mitte seiner Grundfläche, seine Teile zählen ab der Ecke.
+    // Runde Teile gehen nur als Flächen, und je Darstellung ist nur eine Art erlaubt.
+    const round = parts?.some(({ shape }) => shape) ?? false;
     const items =
       definition.kind === 'mesh'
         ? [
@@ -379,9 +384,35 @@ export function writeIfc(document: ProjectDocument, { at, names }: IfcOptions): 
             ),
           ]
         : definition.kind === 'furniture' && parts
-          ? parts.map(({ slot, origin: [x, y, z], size }) =>
-              colored(
-                box(x - width / 2, y - depth / 2, z, ...size),
+          ? parts.map((part) => {
+              const { slot, origin, size, hole } = part;
+              const [x, y, z] = [origin[0] - width / 2, origin[1] - depth / 2, origin[2]];
+              const area = (left: number, front: number, across: number, deep: number): Vec2[] => [
+                [left, front],
+                [left + across, front],
+                [left + across, front + deep],
+                [left, front + deep],
+              ];
+              const outline = area(x, y, size[0], size[1]);
+              const holes = hole
+                ? [area(x + hole.origin[0], y + hole.origin[1], hole.size[0], hole.size[1])]
+                : [];
+              const placedPart = (): Mesh => {
+                const form = shapeOf(part);
+                if (!form)
+                  return solidMesh({
+                    kind: 'body',
+                    id: placement.id,
+                    polygon: outline,
+                    holes,
+                    bottom: z,
+                    top: z + size[2],
+                  });
+                const points = form.points.map(([px, py, pz]): Point3 => [px + x, py + y, pz + z]);
+                return { faces: form.faces, points };
+              };
+              return colored(
+                round ? facets(placedPart()) : extruded(outline, z, size[2], holes),
                 colorOf(
                   {
                     kind: 'body',
@@ -391,8 +422,8 @@ export function writeIfc(document: ProjectDocument, { at, names }: IfcOptions): 
                   body,
                   materials,
                 ),
-              ),
-            )
+              );
+            })
           : [
               colored(
                 box(-width / 2, -depth / 2, 0, width, depth, height),
@@ -412,7 +443,7 @@ export function writeIfc(document: ProjectDocument, { at, names }: IfcOptions): 
       null,
       null,
       placed(storey, axes(position[0], position[1], position[2], [cos, sin])),
-      shape(items, definition.kind === 'mesh' ? 'Tessellation' : 'SweptSolid'),
+      shape(items, definition.kind === 'mesh' || round ? 'Tessellation' : 'SweptSolid'),
       null,
       null,
       new Word('NOTDEFINED'),

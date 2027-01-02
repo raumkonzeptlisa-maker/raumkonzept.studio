@@ -17,7 +17,38 @@ export const SLOT_COLORS: Record<string, string> = {
   front: '#f1ede6',
   rückwand: '#c7bba8',
   kasten: '#e3d6bf',
+  bezug: '#a9a39a',
+  kissen: '#c4b8a6',
+  holz: '#b08a62',
+  metall: '#b9bcbf',
+  matratze: '#f2efe9',
+  decke: '#dfe3e6',
+  teppich: '#c9bfae',
+  arbeitsplatte: '#8f8880',
+  sockel: '#5b5753',
+  keramik: '#f7f7f5',
+  gerät: '#3c3f42',
+  schirm: '#f0e6d2',
+  spiegel: '#d5dde0',
+  glas: '#cfe3ea',
 };
+/** Glatte Plätze. Alle anderen sind matt. */
+const SLOT_SHINE: Record<string, { roughness: number; metalness: number }> = {
+  metall: { roughness: 0.3, metalness: 0.9 },
+  keramik: { roughness: 0.15, metalness: 0 },
+  gerät: { roughness: 0.25, metalness: 0 },
+  spiegel: { roughness: 0.03, metalness: 1 },
+  glas: { roughness: 0.1, metalness: 0 },
+};
+/** Wie ein Bauteil ohne Material glänzt. */
+export const shineOf = ({ kind, slot }: Pick<Solid, 'kind' | 'slot'>) =>
+  (kind === 'body' && slot !== undefined ? SLOT_SHINE[slot] : undefined) ?? {
+    roughness: kind === 'glass' ? 0.1 : 0.85,
+    metalness: 0,
+  };
+/** Ob man hindurchsieht: Fenster und Glas an Möbeln, solange kein Material zugewiesen ist. */
+export const isClear = ({ kind, slot, materialId }: Pick<Solid, 'kind' | 'slot' | 'materialId'>) =>
+  kind === 'glass' || (kind === 'body' && slot === 'glas' && materialId === undefined);
 
 export function colorOf(
   { kind, slot, materialId }: Pick<Solid, 'kind' | 'slot' | 'materialId'>,

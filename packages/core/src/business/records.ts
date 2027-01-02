@@ -1,4 +1,5 @@
 import * as z from 'zod';
+import { bodyLightSchema } from '../document/schema';
 import { wageOf } from './money';
 
 /**
@@ -65,6 +66,14 @@ export const productFieldsSchema = z
       .nullable(),
     image: content.nullable(),
     model: content.nullable(),
+    /** Teil des Modells, das die Farbe einer Ausführung bekommt. */
+    modelPart: text(100).optional(),
+    /** Nur bei Leuchten: das Licht und wo sie hängt oder steht. */
+    light: bodyLightSchema
+      .extend({ mount: z.enum(['floor', 'ceiling']) })
+      .strict()
+      .nullable()
+      .optional(),
     /** Woher Bild und Modell stammen und was damit erlaubt ist. */
     license: text(500),
   })

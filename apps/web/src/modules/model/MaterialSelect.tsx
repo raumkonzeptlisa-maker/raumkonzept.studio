@@ -6,13 +6,23 @@ interface Props {
   /** Leer heißt: Die gewählten Bauteile haben verschiedene. */
   value: string | undefined;
   disabled: boolean;
+  /** Was ohne Zuweisung gilt, und wie es aussieht. */
+  none?: string;
+  noneColor?: string;
   onChange: (materialId: string | null) => void;
 }
 
-export function MaterialSelect({ label, value, disabled, onChange }: Props) {
+export function MaterialSelect({
+  label,
+  value,
+  disabled,
+  none = 'ohne Material',
+  noneColor,
+  onChange,
+}: Props) {
   const { document } = useOpenProject();
   const materials = Object.values(document.entities.materials);
-  const color = materials.find(({ id }) => id === value)?.color;
+  const color = materials.find(({ id }) => id === value)?.color ?? noneColor;
   return (
     <label className="flex flex-wrap items-center gap-2">
       {label}
@@ -28,7 +38,7 @@ export function MaterialSelect({ label, value, disabled, onChange }: Props) {
             verschieden
           </NativeSelectOption>
         )}
-        <NativeSelectOption value="ohne">ohne Material</NativeSelectOption>
+        <NativeSelectOption value="ohne">{none}</NativeSelectOption>
         {materials.map(({ id, name }) => (
           <NativeSelectOption key={id} value={id}>
             {name}

@@ -30,7 +30,10 @@ export interface LevelPlan extends PlanAnalysis {
   unassigned: Region[];
   dimensions: Dimension[];
   bodies: BodyPlan[];
+  /** Einzelne Leuchten. */
   lights: Light[];
+  /** Alles, was leuchtet: einzelne Leuchten und die Lichtquellen in aufgestellten Körpern. */
+  lamps: Light[];
 }
 /** Ein aufgestellter Körper mit seinem Umriss am Boden. */
 export interface BodyPlan {
@@ -77,6 +80,8 @@ export function planOfLevel(document: ProjectDocument, levelId: string): LevelPl
   const rooms = Object.values(entities.rooms).filter((room) => room.levelId === levelId);
   const assigned = assignRooms(analysis.regions, rooms);
   const used = new Set(assigned.map(({ region }) => region));
+  const bodies = bodiesOf(entities, levelId);
+  const lights = Object.values(entities.lights).filter((light) => light.levelId === levelId);
   const plan: LevelPlan = {
     walls: analysis.walls,
     joints: analysis.joints,
@@ -88,8 +93,9 @@ export function planOfLevel(document: ProjectDocument, levelId: string): LevelPl
     rooms: assigned,
     unassigned: analysis.regions.filter((region) => !used.has(region)),
     dimensions: Object.values(entities.dimensions).filter((item) => item.levelId === levelId),
-    bodies: bodiesOf(entities, levelId),
-    lights: Object.values(entities.lights).filter((light) => light.levelId === levelId),
+    bodies,
+    lights,
+    lamps: [...lights, ...bodies.flatMap(lampOf)],
   };
   cache.set(level, { entities, plan });
   return plan;
@@ -108,6 +114,17 @@ function bodiesOf(entities: Entities, levelId: string): BodyPlan[] {
     const footprint = footprintOf(placement.transform, definition.size);
     return [{ placement, definition, footprint, ...(parts && { parts }) }];
   });
+}
+
+/** Das Licht eines Körpers, mit der Kennung seiner Platzierung. */
+function lampOf({ placement, definition }: BodyPlan): Light[] {
+  if (!('light' in definition) || !definition.light) return [];
+  const { height, ...light } = definition.light;
+  const [x, y, z] = placement.transform.position;
+  const { id, levelId, createdAt, updatedAt } = placement;
+  const name = placement.name ?? definition.name;
+  const common = { id, type: 'light', levelId, name, createdAt, updatedAt } as const;
+  return [{ ...common, ...light, position: [x, y, z + height] }];
 }
 
 /** Geprüft wird beim Ändern. Eine fremde Datei kann trotzdem eine unlösbare Regel enthalten. */

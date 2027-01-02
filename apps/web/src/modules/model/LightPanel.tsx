@@ -138,12 +138,12 @@ export function LightPanel() {
           </Button>
         ))}
       </div>
-      {!real && plan !== undefined && plan.lights.length > 0 && (
+      {!real && plan !== undefined && plan.lamps.length > 0 && (
         <p className="text-muted-foreground">Leuchten wirken erst mit „Sonne und Leuchten“.</p>
       )}
-      {real && plan !== undefined && plan.lights.length > LIVE && (
+      {real && plan !== undefined && plan.lamps.length > LIVE && (
         <p className="text-muted-foreground">
-          Im Modell leuchten die ersten {LIVE}, im gerechneten Bild alle {plan.lights.length}.
+          Im Modell leuchten die ersten {LIVE}, im gerechneten Bild alle {plan.lamps.length}.
         </p>
       )}
       {error !== undefined && (

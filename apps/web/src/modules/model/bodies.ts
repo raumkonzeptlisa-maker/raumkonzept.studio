@@ -23,6 +23,8 @@ export function addBodyCommand(
   definition: DefinitionData,
   roomId?: string,
   product?: NewProduct,
+  /** Höhe über dem Boden, zum Beispiel für Hängeschränke und Pendelleuchten. */
+  elevation = 0,
 ): Command {
   const region =
     plan.rooms.find(({ room, region }) => region && room.id === roomId)?.region ?? plan.regions[0];
@@ -39,11 +41,11 @@ export function addBodyCommand(
   });
   for (const at of around(start, 250, 400)) {
     if (region && !vec.contains(region.polygon, at)) continue;
-    const candidate = command([Math.round(at[0]), Math.round(at[1]), 0]);
+    const candidate = command([Math.round(at[0]), Math.round(at[1]), elevation]);
     if (!collides(history, plan, candidate, candidate.id)) return candidate;
   }
   // Alles steht voll: dann in die Mitte. Der Hinweis auf die Überschneidung erscheint von selbst.
-  return command([Math.round(start[0]), Math.round(start[1]), 0]);
+  return command([Math.round(start[0]), Math.round(start[1]), elevation]);
 }
 
 /** Die Kopie steht daneben, in der Richtung der eigenen Breite. */
@@ -59,7 +61,11 @@ export function repeatCommand(plan: LevelPlan, placementId: string): Command | u
 function collides(history: History, plan: LevelPlan, command: Command, id: string): boolean {
   const { document } = execute(history, command, new Date(0).toISOString());
   const next = planOfLevel(document, plan.level.id);
-  return next !== undefined && collisionsOf(next).some((hit) => hit.id === id || hit.other === id);
+  // Hier zählen ganze Quader: Ein neuer Stuhl soll nicht versteckt unter einem Tisch stehen.
+  return (
+    next !== undefined &&
+    collisionsOf(next, { whole: true }).some((hit) => hit.id === id || hit.other === id)
+  );
 }
 
 /** Punkte in wachsenden Quadraten um einen Anfang. */

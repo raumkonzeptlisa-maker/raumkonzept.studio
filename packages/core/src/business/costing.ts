@@ -1,6 +1,6 @@
-import type { ProjectDocument } from '../document/schema';
+import type { Product, ProjectDocument } from '../document/schema';
 import { evaluate, FormulaError, resolve } from '../furniture/formula';
-import { partsOf, valuesOf, type Furniture } from '../furniture/parts';
+import { isBoard, isMadeToMeasure, partsOf, valuesOf, type Furniture } from '../furniture/parts';
 import { quantitiesOf } from '../quantities';
 import { planOfLevel, regionAt } from '../space/plan';
 import { amountOf, percentOf, wageOf, withWaste, type Cents } from './money';
@@ -48,7 +48,7 @@ export class CostError extends Error {
 export function costValues(furniture: Furniture, count: number): Record<string, number | string> {
   const sums: Record<string, number> = { möbel: count, teile: 0, kanten: 0 };
   const add = (name: string, value: number) => (sums[name] = (sums[name] ?? 0) + value * count);
-  for (const { key, slot, size, edges } of partsOf(furniture)) {
+  for (const { key, slot, size, edges } of partsOf(furniture).filter(isBoard)) {
     const [length, width] = [...size].sort((a, b) => b - a) as [number, number, number];
     add('teile', 1);
     add('kanten', (length * (edges?.long ?? 0) + width * (edges?.short ?? 0)) / 1000);
@@ -180,14 +180,18 @@ export function offerOf(
   const lines = new Map<string, OfferLine>();
   const places = new Map<string, Set<string>>();
   const counts = new Map<string, number>();
-  const gather = (line: OfferLine, place: string | undefined) => {
+  const finishes = new Map<string, Set<string>>();
+  const gather = (line: OfferLine, place: string | undefined, finish: readonly string[] = []) => {
     const known = lines.get(line.key);
     if (known) known.quantity += line.quantity;
     else lines.set(line.key, line);
     const all = places.get(line.key) ?? new Set();
     if (place) all.add(place);
     places.set(line.key, all);
+    finishes.set(line.key, new Set([...(finishes.get(line.key) ?? []), ...finish]));
   };
+  const named = (used: Record<string, string> | undefined) =>
+    Object.entries(used ?? {}).map(([part, id]) => `${capital(part)}: ${materials[id]!.name}`);
   const empty = { net: 0, omitted: false };
 
   for (const level of Object.values(levels)) {
@@ -197,12 +201,18 @@ export function offerOf(
       const [x, y] = placement.transform.position;
       const place =
         regions.find(({ region }) => regionAt([region], [x, y]))?.room.name ?? level.name;
+      // Bei Möbeln nach Maß steckt das Material in der Kalkulation, hier nennt es die Zeile.
+      const finish =
+        definition.kind === 'model' ||
+        (definition.kind === 'furniture' && !isMadeToMeasure(definition))
+          ? named(definition.materials)
+          : [];
       const product =
         'productId' in definition && definition.productId
           ? products[definition.productId]
           : undefined;
       if (product) {
-        const { id, unit, name, variant, salesPrice } = product;
+        const { id, unit, name, salesPrice } = product;
         gather(
           {
             ...empty,
@@ -210,18 +220,17 @@ export function offerOf(
             source: 'product',
             productId: id,
             text: name,
-            detail: [product.manufacturer, product.articleNumber, variant]
-              .filter(Boolean)
-              .join(', '),
+            detail: detailOf(product),
             quantity: 1,
             unit,
             ...(salesPrice !== undefined && { price: salesPrice }),
           },
           place,
+          finish,
         );
         continue;
       }
-      const furniture = definition.kind === 'furniture';
+      const furniture = definition.kind === 'furniture' && isMadeToMeasure(definition);
       if (furniture) counts.set(definition.id, (counts.get(definition.id) ?? 0) + 1);
       gather(
         {
@@ -235,6 +244,26 @@ export function offerOf(
           unit: 'piece',
         },
         place,
+        finish,
+      );
+    }
+    for (const { productId, position } of plan.lights) {
+      const product = productId ? products[productId] : undefined;
+      if (!product) continue;
+      const [x, y] = position;
+      gather(
+        {
+          ...empty,
+          key: `product:${product.id}`,
+          source: 'product',
+          productId: product.id,
+          text: product.name,
+          detail: detailOf(product),
+          quantity: 1,
+          unit: product.unit,
+          ...(product.salesPrice !== undefined && { price: product.salesPrice }),
+        },
+        regions.find(({ region }) => regionAt([region], [x, y]))?.room.name ?? level.name,
       );
     }
   }
@@ -252,9 +281,7 @@ export function offerOf(
         source: 'product',
         productId: product.id,
         text: product.name,
-        detail: [product.manufacturer, product.articleNumber, product.variant]
-          .filter(Boolean)
-          .join(', '),
+        detail: detailOf(product),
         quantity: row.amount / 1e6,
         unit: 'm2',
         waste: 0,
@@ -269,7 +296,13 @@ export function offerOf(
   for (const line of lines.values()) {
     const change = calculation.lines[line.key];
     line.omitted = change?.omitted ?? false;
-    line.detail = [line.detail, [...places.get(line.key)!].join(', ')].filter(Boolean).join(' · ');
+    line.detail = [
+      line.detail,
+      [...finishes.get(line.key)!].join(', '),
+      [...places.get(line.key)!].join(', '),
+    ]
+      .filter(Boolean)
+      .join(' · ');
     if (line.waste !== undefined) {
       line.waste = change?.waste ?? 0;
       line.quantity = withWaste(line.quantity, line.waste);
@@ -330,6 +363,10 @@ export function offerOf(
     complete: offered.length > 0 && offered.every(({ problem }) => !problem),
   };
 }
+
+const detailOf = ({ manufacturer, articleNumber, variant }: Product) =>
+  [manufacturer, articleNumber, variant].filter(Boolean).join(', ');
+const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 const nextNumber = (prefix: string) => (numbers: readonly string[], year: number) => {
   const taken = numbers.flatMap((number) => {

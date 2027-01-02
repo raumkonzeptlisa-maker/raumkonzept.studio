@@ -66,6 +66,7 @@ export {
   type PresentationItem,
   type Underlay,
   type BoardItem,
+  type BodyLight,
   type SectionCut,
   type View,
   type Wall,
@@ -160,7 +161,9 @@ export {
 } from './drawing/sheet';
 export {
   againstWall,
+  besideBody,
   collisionsOf,
+  formOf,
   solidMesh,
   solidsOf,
   volumeOf,
@@ -171,13 +174,20 @@ export {
 export { evaluate, FormulaError, resolve } from './furniture/formula';
 export {
   groupParts,
+  isBoard,
+  isMadeToMeasure,
   partsOf,
   valuesOf,
   type Furniture,
   type Part,
   type PartGroup,
 } from './furniture/parts';
-export { FURNITURE_TEMPLATES, type TemplateId } from './furniture/templates';
+export {
+  FURNITURE_GROUPS,
+  FURNITURE_TEMPLATES,
+  mountingHeight,
+  type TemplateId,
+} from './furniture/furnishing';
 export { partListOf, quantitiesOf, type Quantity, type QuantityKind } from './quantities';
 export { colorOfKelvin, daylight, sunDirection, sunPosition, type SunPosition } from './space/sun';
 export {
@@ -274,7 +284,7 @@ export {
   type UnderlayAdjustment,
   type UnderlayPlace,
 } from './space/underlay';
-export { colorOf, MISSING_COLOR, SLOT_COLORS, SOLID_COLORS } from './space/looks';
+export { colorOf, isClear, MISSING_COLOR, shineOf, SLOT_COLORS, SOLID_COLORS } from './space/looks';
 export {
   cuttingOf,
   DEFAULT_BOARD,
@@ -314,5 +324,6 @@ export {
   type ShownQuote,
   type ShowPage,
 } from './business/show';
+export { shapeOf } from './furniture/shapes';
 export { exchangeParts, type ExchangePart } from './space/exchange-parts';
 export { furnish, openingsOf, type FurnishWish, type Spot } from './space/furnish';

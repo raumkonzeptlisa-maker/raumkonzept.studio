@@ -146,7 +146,8 @@ test('Möbel, Mengen, Licht und ein gerechnetes Bild', async ({ page }) => {
   test.setTimeout(180_000);
   await openModel(page, 'Bild');
   await button(page, 'Möbel').click();
-  await page.getByRole('menuitem', { name: 'Schrank' }).click();
+  await enter(page.getByLabel('Möbel suchen'), 'Kleiderschrank');
+  await page.getByRole('button', { name: /^Schrank/ }).click();
   await page.getByRole('tab', { name: 'Mengen' }).click();
   await expect(page.getByTestId('quantities')).toContainText('Schrank');
   await page.getByRole('tab', { name: 'Licht' }).click();
@@ -160,5 +161,72 @@ test('Möbel, Mengen, Licht und ein gerechnetes Bild', async ({ page }) => {
   await expect(page.getByTestId('photo')).toBeVisible({ timeout: 150_000 });
   await button(page, 'Zu den Projektdateien').click();
   await expect(page.getByText('Das Bild liegt jetzt bei den Dateien')).toBeVisible();
+  await saved(page);
+});
+
+test('Musterwohnung öffnen, einrichten und kalkulieren', async ({ page }) => {
+  await page.goto('/#/');
+  await button(page, 'Musterwohnung anlegen').click();
+  await expect(page.getByRole('heading', { name: 'Musterwohnung' })).toBeVisible();
+  await page.getByRole('link', { name: 'Modell', exact: true }).click();
+  await expect(model(page).locator('canvas')).toBeVisible();
+  await button(page, 'Möbel').click();
+  await expect(page.getByRole('dialog')).toContainText('Wohnen');
+  await checkAccessibility(page);
+  await enter(page.getByLabel('Möbel suchen'), 'Nachttisch');
+  await page.getByRole('button', { name: /^Nachttisch/ }).click();
+  await expect(page.getByTestId('selection').getByLabel('Name')).toHaveValue(/Nachttisch/);
+  await checkAccessibility(page);
+  await saved(page);
+  await page.getByRole('link', { name: 'Kalkulation', exact: true }).click();
+  await expect(page.getByTestId('offer-lines')).toContainText('Stehleuchte');
+});
+
+test('Teile eines Modells bekommen ein eigenes Material', async ({ page }) => {
+  await openModel(page, 'Stoffwechsel');
+  /** Eine Pyramide aus vier Dreiecken, ab der genannten Ecke gezählt. */
+  const part = (name: string, first: number, height: number) =>
+    [
+      `usemtl ${name}`,
+      `v 0 ${height} 0`,
+      `v 1 ${height} 0`,
+      `v 0 ${height} 1`,
+      `v 0 ${height + 0.5} 0`,
+      `f ${first} ${first + 1} ${first + 2}`,
+      `f ${first} ${first + 3} ${first + 1}`,
+      `f ${first} ${first + 2} ${first + 3}`,
+      `f ${first + 1} ${first + 3} ${first + 2}`,
+      '',
+    ].join('\n');
+  await page.getByTestId('model-file').setInputFiles([
+    {
+      name: 'Hocker.obj',
+      mimeType: '',
+      buffer: Buffer.from(`mtllib Hocker.mtl\n${part('Gestell', 1, 0)}${part('Bezug', 5, 0.5)}`),
+    },
+    {
+      name: 'Hocker.mtl',
+      mimeType: '',
+      buffer: Buffer.from('newmtl Gestell\nKd 0.4 0.2 0.1\nnewmtl Bezug\nKd 0.8 0.8 0.8\n'),
+    },
+  ]);
+  await page.getByLabel('Eine Einheit ist ein').selectOption({ label: 'Meter' });
+  await button(page, 'Aufstellen').click();
+  const cover = page.getByRole('combobox', { name: 'Bezug' });
+  await expect(page.getByRole('combobox', { name: 'Gestell' })).toBeVisible();
+  await expect(cover.locator('option:checked')).toHaveText('Wie in der Datei');
+
+  await page.getByRole('tab', { name: 'Materialien' }).click();
+  await button(page, 'Material anlegen').click();
+  const name = await page.getByLabel('Name des Materials').inputValue();
+  await page.getByRole('tab', { name: 'Eigenschaften' }).click();
+  await cover.selectOption({ label: name });
+  await button(page, 'Kopie daneben').click();
+  await expect(button(page, 'Nur dieses ändern')).toBeVisible();
+  await checkAccessibility(page);
+  await button(page, 'Alles wie in der Datei').click();
+  await expect(cover.locator('option:checked')).toHaveText('Wie in der Datei');
+  await button(page, 'Rückgängig').click();
+  await expect(cover.locator('option:checked')).toHaveText(name);
   await saved(page);
 });

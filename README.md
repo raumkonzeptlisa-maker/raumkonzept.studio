@@ -1,11 +1,11 @@
 # INTERIOR STUDIO
 
 Professionelle Interior-Design- und 3D-Planungssoftware (Web zuerst, Desktop später).
-Stand: **Phase 10** (Vorbereitung der Veröffentlichung, noch ohne Signatur, Updates und Server). Projekte mit Kunde, Geschossen, Räumen, Aufgaben, Terminen und Dateien lassen sich anlegen, bearbeiten, lokal speichern, als `.istudio`-Datei austauschen und in ein Studio legen. Ein Konto ist für die Arbeit auf dem eigenen Gerät nicht nötig. Der Server sichert sich verschlüsselt und lässt sich daraus wiederherstellen, läuft aber bisher nur zum Entwickeln. Wände, Türen, Fenster, Räume und Maße lassen sich zeichnen und maßstäblich als PDF ausgeben. Dasselbe Geschoss steht als 3D-Modell bereit, mit Möbeln aus Maßen und Regeln, Materialien, frei formbaren Körpern, Sonne, Leuchten und gerechneten Bildern. Mengen und Stücklisten entstehen daraus von selbst. Artikel aus der eigenen Bibliothek lassen sich aufstellen, auf Moodboards sammeln, kalkulieren und als PDF anbieten. Zeichnungen, Gebäude und Modelle aus anderen Programmen lassen sich übernehmen und ausgeben. Aus dem Projekt entstehen Bestellungen, Zuschnittplan und Nachkalkulation. Auftraggeber sehen Präsentationen und Angebote über einen Link und können sie freigeben.
+Stand: **Phase 11** (Möbel und Stoffe). Die Veröffentlichung ist vorbereitet, noch ohne Signatur, Updates und Server. Projekte mit Kunde, Geschossen, Räumen, Aufgaben, Terminen und Dateien lassen sich anlegen, bearbeiten, lokal speichern, als `.istudio`-Datei austauschen und in ein Studio legen. Ein Konto ist für die Arbeit auf dem eigenen Gerät nicht nötig. Der Server sichert sich verschlüsselt und lässt sich daraus wiederherstellen, läuft aber bisher nur zum Entwickeln. Wände, Türen, Fenster, Räume und Maße lassen sich zeichnen und maßstäblich als PDF ausgeben. Dasselbe Geschoss steht als 3D-Modell bereit, mit Möbeln aus Maßen und Regeln, Materialien, frei formbaren Körpern, Sonne, Leuchten und gerechneten Bildern. Mengen und Stücklisten entstehen daraus von selbst. Artikel aus der eigenen Bibliothek lassen sich aufstellen, auf Moodboards sammeln, kalkulieren und als PDF anbieten. Zeichnungen, Gebäude und Modelle aus anderen Programmen lassen sich übernehmen und ausgeben. Aus dem Projekt entstehen Bestellungen, Zuschnittplan und Nachkalkulation. Auftraggeber sehen Präsentationen und Angebote über einen Link und können sie freigeben.
 
 Das **Handbuch** steht in der App hinter dem Fragezeichen oben rechts. Was vor einer Auslieferung fehlt, steht unter [Veröffentlichung](docs/veroeffentlichung.md), dazu der [Testbetrieb](docs/testbetrieb.md) und die [Sicherheitsprüfung](docs/sicherheit.md).
 
-Grundlage ist die freigegebene [Architektur v0.5](docs/architektur/README.md). Entscheidungen stehen unter `docs/adr/`.
+Grundlage ist die freigegebene [Architektur v0.5](docs/architektur/README.md). Entscheidungen stehen unter `docs/adr/`, Änderungen im [Änderungsprotokoll](CHANGELOG.md).
 
 ## Aufbau
 
@@ -56,17 +56,21 @@ Im Projekt führt „Modell“ oben in der Mitte zur 3D-Ansicht. Sie zeigt dasse
 - **Körper:** „Quader“ stellt einen Platzhalter mit eigenen Maßen auf, „Modell aus Datei“ nimmt ein GLB-Modell ins Projekt auf. Beides lässt sich in Plan und Modell ziehen und rückt an die Wand. Überschneidungen nennt das Panel „Eigenschaften“.
 - **Schnitt:** waagerecht, quer oder längs. Das Panel „Ansichten“ speichert Blick und Schnitt im Projekt.
 - **Als GLB:** gibt das Geschoss in Metern aus, zum Beispiel für Blender.
-- **Möbel:** Schrank, Regal, Schubladenschrank und Tisch. In „Eigenschaften“ nimmt jedes Maß eine Zahl oder eine Formel, zum Beispiel `aufrunden(breite / 600)`.
+- **Möbel:** Wohnen, Schlafen, Küche, Bad und Leuchten, mit Suche. Die Formen sind schlicht und zeigen Maß, Farbe und Wirkung im Raum, kein bestimmtes Markenmöbel. In „Eigenschaften“ nimmt jedes Maß eine Zahl oder eine Formel, zum Beispiel `aufrunden(breite / 600)`.
 - **Form bearbeiten:** in „Eigenschaften“ bei Quadern und Zylindern. Flächen ziehen und drücken, auch mit der Maus nach einem zweiten Klick auf den Körper; Aussparungen und Bohrungen setzen; Kanten und Ecken verschieben; einen anderen Körper abziehen.
 - **Materialien:** Farbe oder Bild mit seiner wirklichen Größe, für Wände, Böden, Körper und Möbel.
+- **Stoff wechseln:** Ein Modell aus einer Datei zeigt seine Teile. Jedes bekommt auf Wunsch ein eigenes Material oder die Farbe der Ausführung des Artikels. Die Datei selbst ändert sich nie.
 - **Mengen:** Böden, Wände, Platten und Stücke, dazu die Stückliste, beides als Tabelle für Excel.
 - **Licht und Bild:** „Licht“ stellt Ort, Zeit und Leuchten ein. „Bild“ rechnet aus dem jetzigen Blick ein PNG. Der Entwurf dauert auf einem älteren Notebook einige Minuten, die Arbeit geht währenddessen weiter.
 
-Die Gründe stehen in [ADR-0024](docs/adr/ADR-0024-3d-ansicht.md) und [ADR-0025](docs/adr/ADR-0025-modellierung-und-rendering.md).
+Zum Ausprobieren legt „Musterwohnung anlegen“ in der Projektübersicht eine eingerichtete Wohnung mit vier Räumen an.
+
+Die Gründe stehen in [ADR-0024](docs/adr/ADR-0024-3d-ansicht.md), [ADR-0025](docs/adr/ADR-0025-modellierung-und-rendering.md) und [ADR-0031](docs/adr/ADR-0031-moebel-und-stoffe.md).
 
 ## Bibliothek, Kalkulation und Angebot
 
 - **Bibliothek** steht in der Übersicht neben „Kunden“. Artikel lassen sich einzeln anlegen oder unter „Importieren“ aus einer CSV-Tabelle übernehmen.
+- **3D-Modell eines Artikels:** aus GLB, GLTF, OBJ, STL, FBX, DAE, 3DS oder STEP. Nennt das Format keine Einheit, fragt die App danach. Gespeichert wird immer als GLB.
 - **Aufstellen:** im Modell im Panel „Bibliothek“. Flächenware wie Parkett wird mit „Als Material“ übernommen und dann einem Boden oder einer Wand zugewiesen.
 - **Preis geändert?** Das Projekt behält seine Fassung. Im Panel „Artikel“ steht, was sich geändert hat, und „Neuere Fassung übernehmen“ holt es.
 - **Kalkulation:** Mengen und Artikelpreise stehen schon da. Preise lassen sich überschreiben, Zeilen ergänzen oder aus dem Angebot nehmen.
@@ -114,14 +118,14 @@ Er richtet Räume ein, findet Artikel der Studiobibliothek und wertet Bilder aus
 
 ## Dateien aus anderen Programmen
 
-| Format              | Hinein                                                   | Hinaus                           |
-| ------------------- | -------------------------------------------------------- | -------------------------------- |
-| DXF, PDF, PNG, JPG  | im Grundriss, Panel „Vorlagen“: liegt unter dem Plan     | DXF und PDF im Grundriss         |
-| IFC                 | im Grundriss „Gebäude aus IFC“: Wände, Öffnungen, Räume  | im Modell unter „Andere Formate“ |
-| STEP, OBJ, STL      | im Modell „Modell aus Datei“                             | im Modell unter „Andere Formate“ |
-| GLB                 | im Modell „Modell aus Datei“                             | im Modell „Als GLB“              |
-| GLTF, FBX, DAE, 3DS | im Modell „Modell aus Datei“, Bilder bitte mit auswählen | nein                             |
-| USDZ                | nein                                                     | im Modell unter „Andere Formate“ |
+| Format              | Hinein                                                                     | Hinaus                           |
+| ------------------- | -------------------------------------------------------------------------- | -------------------------------- |
+| DXF, PDF, PNG, JPG  | im Grundriss, Panel „Vorlagen“: liegt unter dem Plan                       | DXF und PDF im Grundriss         |
+| IFC                 | im Grundriss „Gebäude aus IFC“: Wände, Öffnungen, Räume                    | im Modell unter „Andere Formate“ |
+| STEP, OBJ, STL      | im Modell „Modell aus Datei“ oder beim Artikel                             | im Modell unter „Andere Formate“ |
+| GLB                 | im Modell „Modell aus Datei“ oder beim Artikel                             | im Modell „Als GLB“              |
+| GLTF, FBX, DAE, 3DS | im Modell „Modell aus Datei“ oder beim Artikel, Bilder bitte mit auswählen | nein                             |
+| USDZ                | nein                                                                       | im Modell unter „Andere Formate“ |
 
 DWG und SKP brauchen Lizenzen und fehlen darum. Mit Dateien aus AutoCAD, Revit, ArchiCAD und ähnlichen Programmen ist der Austausch **noch nicht geprüft**. Die Gründe stehen in [ADR-0027](docs/adr/ADR-0027-import-und-export.md).
 

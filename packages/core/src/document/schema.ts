@@ -200,6 +200,17 @@ const light = z.object({
   kelvin: z.number().min(1000).max(15_000),
   /** Öffnungswinkel des Strahlers in Grad. */
   beam: z.number().min(5).max(170),
+  /** Der Artikel dazu, damit die Leuchte im Angebot steht. */
+  productId: id.optional(),
+});
+/** Licht, das zu einem Körper gehört und sich mit ihm bewegt. */
+export const bodyLightSchema = z.object({
+  kind: z.enum(LIGHT_KINDS),
+  lumens: z.number().min(1).max(200_000),
+  kelvin: z.number().min(1000).max(15_000),
+  beam: z.number().min(5).max(170),
+  /** Mitte der Lichtquelle über der Unterkante des Körpers. */
+  height: z.number().min(0).max(20_000),
 });
 /** Ort, Zeit und Himmelsrichtung für das Tageslicht. */
 export const lightingSchema = z.object({
@@ -367,7 +378,20 @@ const partRule = z.object({
   size: z.tuple([formula, formula, formula]),
   /** Wie viele lange und kurze Kanten einen Anleimer bekommen. */
   edges: z.object({ long: z.int().min(0).max(2), short: z.int().min(0).max(2) }).optional(),
+  /** Ohne Angabe ein Quader. Ein Zylinder steht aufrecht und kann oval sein. */
+  shape: z.enum(['rounded', 'cylinder']).optional(),
+  /** Nur bei `rounded`. */
+  radius: formula.optional(),
+  /** Ausschnitt von oben nach unten: Abstand von links und vorn, Breite und Tiefe. */
+  hole: z.tuple([formula, formula, formula, formula]).optional(),
+  /** `false`: kein Plattenmaterial. Zuschnitt und Kalkulation für Möbel nach Maß lassen es aus. */
+  board: z.literal(false).optional(),
+  /** Der Plan zeigt den Umriss dieses Teils. */
+  drawn: z.literal(true).optional(),
 });
+
+/** Name eines Teils im Modell, siehe `readModel`. */
+const modelPart = z.string().min(1).max(100);
 
 /** Ein Körper aus diesem Projekt. Mehrere Platzierungen können ihn gemeinsam nutzen. */
 const definition = z.discriminatedUnion('kind', [
@@ -380,6 +404,7 @@ const definition = z.discriminatedUnion('kind', [
     size: bodySize,
     color,
     materialId: id.optional(),
+    light: bodyLightSchema.optional(),
   }),
   z.object({
     ...common,
@@ -408,12 +433,18 @@ const definition = z.discriminatedUnion('kind', [
     size: bodySize,
     /** Fingerabdruck der GLB-Datei in den Projektdateien. */
     sha256: fingerprint,
+    /** Material je Teil des Modells. Ohne Eintrag gilt, was in der Datei steht. */
+    materials: z.record(modelPart, id).optional(),
+    /** Farbe je Teil, zum Beispiel aus einer Ausführung. Ein Material geht vor. */
+    colors: z.record(modelPart, color).optional(),
+    light: bodyLightSchema.optional(),
   }),
   z.object({
     ...common,
     type: z.literal('definition'),
     kind: z.literal('furniture'),
     name: text,
+    productId: id.optional(),
     size: bodySize,
     /** Zahlen oder Formeln. Abgeleitete Werte zeigt die Oberfläche nicht als Eingabe. */
     parameters: z.record(
@@ -428,6 +459,7 @@ const definition = z.discriminatedUnion('kind', [
     rules: z.array(partRule).min(1).max(200),
     /** Material je Platz. Fehlt eines, gilt eine neutrale Farbe. */
     materials: z.record(name, id).optional(),
+    light: bodyLightSchema.optional(),
   }),
 ]);
 
@@ -535,6 +567,7 @@ export type BoardItem = z.infer<typeof boardItem>;
 export type Presentation = z.infer<typeof presentation>;
 export type PresentationItem = z.infer<typeof presentationItem>;
 export type SectionCut = z.infer<typeof sectionCut>;
+export type BodyLight = z.infer<typeof bodyLightSchema>;
 export type View = z.infer<typeof view>;
 export type CatalogPin = z.infer<typeof pin>;
 export type CatalogRef = z.infer<typeof ref>;

@@ -1,5 +1,8 @@
 import {
+  formOf,
+  isClear,
   placeAt,
+  shineOf,
   solidsOf,
   type Material as ProjectMaterial,
   type LevelPlan,
@@ -23,13 +26,17 @@ import {
   Raycaster,
   RepeatWrapping,
   Vector2,
+  type BufferGeometry,
   type Camera,
   type Material,
   type Object3D,
   type Texture,
 } from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { boundsOfBox, fromScene, toScene } from './camera';
+import { lampColor } from './light-rig';
 import { meshGeometry } from './mesh-geometry';
+import { patternOf } from './pattern';
 import { geometryOf } from './solid-geometry';
 
 const LAYERS: Record<SolidKind, PlanLayer> = {
@@ -55,6 +62,8 @@ export interface SceneOptions {
   images?: ReadonlyMap<string, Texture>;
   highlight?: string;
   warning?: string;
+  /** Ob Leuchten brennen. Dann leuchten auch ihre Schirme. */
+  lit?: boolean;
 }
 export interface Hit {
   layer: PlanLayer;
@@ -71,6 +80,8 @@ interface Part {
   id: string | undefined;
   model: Object3D | undefined;
   materials: MeshStandardMaterial[];
+  /** Eigene Kopien der Bilder. Die Bilder aus Modelldateien teilen sich alle Exemplare. */
+  maps: Texture[];
 }
 
 /** Die Szene eines Geschosses. Nach einer Änderung wird nur neu gebaut, was sich geändert hat. */
@@ -100,41 +111,42 @@ export class SceneModel {
       const whole = body && solids[0]!.polygon === body.footprint && !isCutHigh(solids[0]!, body);
       const model =
         whole && body.definition.kind === 'model' ? models?.get(body.definition.sha256) : undefined;
-      const material =
-        materialId !== undefined &&
-        options.materials &&
-        Object.hasOwn(options.materials, materialId)
-          ? options.materials[materialId]
-          : undefined;
-      const fallback = colorOf({ kind, ...(slot !== undefined && { slot }) }, body);
-      const image = material?.image && options.images?.get(material.image.sha256);
-      const look: Look = {
-        color: material?.color ?? fallback,
-        roughness: material?.roughness ?? (kind === 'glass' ? 0.1 : 0.85),
-        metalness: material?.metalness ?? 0,
-        ...(material?.image &&
-          image && { image, size: [material.image.width, material.image.height] }),
+      const own = { kind, ...(slot !== undefined && { slot }) };
+      const look: Look = lookOf(materialId, options) ?? {
+        color: colorOf(own, body),
+        ...shineOf(own),
       };
+      const clear = isClear(solids[0]!);
+      const looks = model ? partLooks(body!.definition, options) : [];
+      const light = body && 'light' in body.definition ? body.definition.light : undefined;
+      const glow = options.lit && slot === 'schirm' ? light?.kelvin : undefined;
       const key = JSON.stringify([
         solids,
         // Bei freien Körpern sagt der Quader nichts über die Form.
         body?.definition.kind === 'mesh' && [body.definition.updatedAt, body.placement, cut],
+        cut && solids.some(({ form }) => form) && cut,
         { ...look, image: look.image?.uuid },
-        model && [model.uuid, body!.placement.transform, body!.definition.size],
+        glow,
+        model && [
+          model.uuid,
+          body!.placement.transform,
+          body!.definition.size,
+          looks.map(([name, part]) => [name, { ...part, image: part.image?.uuid }]),
+        ],
       ]);
       let part = this.parts.get(name);
       if (part?.key !== key) {
         if (part) this.drop(name, part);
         part = {
           ...(model
-            ? buildModel(model, body!.definition.size, body!.placement.transform)
-            : buildSolids(solids, look, kind, body, cut)),
+            ? buildModel(model, body!.definition.size, body!.placement.transform, new Map(looks))
+            : buildSolids(solids, look, kind, clear, body, cut)),
           key,
           layer: LAYERS[kind],
           id,
           model,
         };
-        part.node.userData = { id, kind };
+        part.node.userData = { id, kind, clear };
         this.parts.set(name, part);
         this.root.add(part.node);
         built += 1;
@@ -147,9 +159,10 @@ export class SceneModel {
             ? (options.warning ?? '#d97706')
             : undefined;
       for (const material of part.materials) {
-        material.emissive.set(tint ?? '#000000');
+        if (tint || glow === undefined) material.emissive.set(tint ?? '#000000');
+        else material.emissive.copy(lampColor(glow)).multiply(material.color);
         // Mit Bild nur schwach, damit das Material erkennbar bleibt.
-        material.emissiveIntensity = tint ? (material.map ? 0.12 : 0.3) : 1;
+        material.emissiveIntensity = tint ? (material.map ? 0.12 : 0.3) : glow ? GLOW : 1;
       }
     }
     for (const [name, part] of this.parts) if (!groups.has(name)) this.drop(name, part);
@@ -182,14 +195,11 @@ export class SceneModel {
     for (const [name, part] of this.parts) this.drop(name, part);
   }
 
-  private drop(name: string, { node, model, materials }: Part): void {
+  private drop(name: string, { node, model, materials, maps }: Part): void {
     this.root.remove(node);
     this.parts.delete(name);
-    for (const material of materials) {
-      // Modelle teilen ihre Bilder, eigene Flächen haben eine Kopie mit eigener Größe.
-      if (!model) material.map?.dispose();
-      material.dispose();
-    }
+    for (const map of maps) map.dispose();
+    for (const material of materials) material.dispose();
     node.traverse((object) => {
       const shared = model !== undefined && object.name !== 'target';
       if (!shared && (object instanceof Mesh || object instanceof LineSegments)) {
@@ -208,7 +218,9 @@ const isCutHigh = (
   return Math.abs(bottom - base) > 1e-6 || Math.abs(top - base - definition.size[2]) > 1e-6;
 };
 
-type Built = Pick<Part, 'node' | 'materials'>;
+type Built = Pick<Part, 'node' | 'materials' | 'maps'>;
+/** Helligkeit eines leuchtenden Schirms. Eine weiße Fläche im Licht hat 1. */
+const GLOW = 0.7;
 
 interface Look {
   color: string;
@@ -219,10 +231,61 @@ interface Look {
   size?: [number, number];
 }
 
+/** Wie ein Material aus dem Projekt aussieht. */
+function lookOf(id: string | undefined, { materials, images }: SceneOptions): Look | undefined {
+  if (id === undefined || !materials || !Object.hasOwn(materials, id)) return undefined;
+  const { color, roughness, metalness, image: file } = materials[id]!;
+  const image = file && images?.get(file.sha256);
+  return {
+    color,
+    roughness,
+    metalness,
+    ...(file && image && { image, size: [file.width, file.height] }),
+  };
+}
+
+/** Was im Projekt für die Teile eines Modells gewählt ist. Alle anderen bleiben wie in der Datei. */
+function partLooks(
+  definition: LevelPlan['bodies'][number]['definition'],
+  options: SceneOptions,
+): [string, Partial<Look>][] {
+  if (definition.kind !== 'model') return [];
+  const { materials = {}, colors = {} } = definition;
+  return [...new Set([...Object.keys(colors), ...Object.keys(materials)])].map((name) => [
+    name,
+    lookOf(Object.hasOwn(materials, name) ? materials[name] : undefined, options) ?? {
+      ...(Object.hasOwn(colors, name) && { color: colors[name]! }),
+    },
+  ]);
+}
+
+/** Eigene Kopie eines Bildes, das sich je Meter Bildkoordinate in wirklicher Größe wiederholt. */
+function patterned(image: Texture, [width, height]: [number, number], metres = 1, flip = false) {
+  const map = image.clone();
+  map.wrapS = map.wrapT = RepeatWrapping;
+  map.repeat.set((metres * 1000) / width, ((flip ? -1 : 1) * (metres * 1000)) / height);
+  return map;
+}
+
+/** Gerade und runde Teile als ein Netz. */
+function partsGeometry(solids: Solid[], origin: Point3, cut?: SectionCut): BufferGeometry {
+  const plain = solids.filter(({ form }) => !form);
+  const pieces = solids.flatMap((solid) => {
+    const mesh = formOf(solid);
+    return mesh ? [meshGeometry(mesh, (point) => point, origin, cut)] : [];
+  });
+  if (plain.length > 0) pieces.push(geometryOf(plain, origin));
+  if (pieces.length === 1) return pieces[0]!;
+  const merged = mergeGeometries(pieces);
+  for (const piece of pieces) piece.dispose();
+  return merged;
+}
+
 function buildSolids(
   solids: Solid[],
   look: Look,
   kind: SolidKind,
+  clear: boolean,
   body?: LevelPlan['bodies'][number],
   cut?: SectionCut,
 ): Built {
@@ -236,33 +299,31 @@ function buildSolids(
           origin,
           cut,
         )
-      : geometryOf(solids, origin);
+      : partsGeometry(solids, origin, cut);
   const material = new MeshStandardMaterial({
     // Ein Bild bringt seine Farben mit, die Farbe des Materials gilt dann nicht.
     color: new Color(look.image ? '#ffffff' : look.color),
     roughness: look.roughness,
     metalness: look.metalness,
-    ...(kind === 'glass' && { transparent: true, opacity: 0.35, depthWrite: false }),
+    ...(clear && { transparent: true, opacity: 0.35, depthWrite: false }),
   });
-  if (look.image && look.size) {
-    const map = look.image.clone();
-    map.wrapS = map.wrapT = RepeatWrapping;
-    map.repeat.set(1000 / look.size[0], 1000 / look.size[1]);
-    material.map = map;
-  }
+  const maps = look.image && look.size ? [patterned(look.image, look.size)] : [];
+  material.map = maps[0] ?? null;
   const mesh = new Mesh(geometry, material);
   mesh.name = 'target';
-  mesh.castShadow = mesh.receiveShadow = kind !== 'glass';
+  mesh.castShadow = mesh.receiveShadow = !clear;
   const node = new Group();
   node.add(mesh);
   if (kind === 'body' || kind === 'door' || kind === 'glass') {
     const line = new LineBasicMaterial({ color: '#3a3630', transparent: true, opacity: 0.5 });
-    const edges = new LineSegments(new EdgesGeometry(geometry, 20), line);
+    // Runde Kanten bestehen aus Streifen mit 22,5 Grad dazwischen. Sie sollen rund erscheinen.
+    const angle = solids.some(({ form }) => form) ? 35 : 20;
+    const edges = new LineSegments(new EdgesGeometry(geometry, angle), line);
     edges.name = 'edges';
     node.add(edges);
   }
   node.position.copy(toScene(origin));
-  return { node, materials: [material] };
+  return { node, materials: [material], maps };
 }
 
 /** Ein Modell aus einer Datei, auf die Maße des Körpers gebracht. */
@@ -270,16 +331,32 @@ function buildModel(
   model: Object3D,
   size: Point3,
   { position, rotation }: { position: Point3; rotation: number },
+  looks: ReadonlyMap<string, Partial<Look>>,
 ): Built {
   const copy = model.clone();
   const [width, depth, height] = model.userData.size as Point3;
   copy.scale.set(size[0] / width, size[2] / height, size[1] / depth);
   // Das Netz bleibt für alle Kopien dasselbe. Eigene Materialien braucht nur die Färbung.
   const materials: MeshStandardMaterial[] = [];
+  const maps: Texture[] = [];
+  const grown = Math.cbrt(copy.scale.x * copy.scale.y * copy.scale.z);
+  const originals: Object3D[] = [];
+  model.updateMatrixWorld(true);
+  model.traverse((object) => originals.push(object));
+  let index = -1;
   copy.traverse((object) => {
+    index += 1;
     if (!(object instanceof Mesh)) return;
+    const original = originals[index] as Mesh;
     const own = (material: Material) => {
-      const result = material.clone();
+      const look = looks.get(material.name);
+      const result = look ? dressed(material, look) : material.clone();
+      if (look?.image && look.size) {
+        const { geometry, metres, flip } = patternOf(original);
+        object.geometry = geometry;
+        maps.push(patterned(look.image, look.size, metres * grown, flip));
+        (result as MeshStandardMaterial).map = maps.at(-1)!;
+      }
       if (result instanceof MeshStandardMaterial) materials.push(result);
       return result;
     };
@@ -300,5 +377,27 @@ function buildModel(
   node.add(copy, target);
   node.position.copy(toScene(position));
   node.rotation.y = (rotation * Math.PI) / 180;
-  return { node, materials };
+  return { node, materials, maps };
+}
+
+/** Ersetzt ein Material der Datei. Eine bloße Farbe lässt Glanz und Durchsicht, wie sie sind. */
+function dressed(material: Material, look: Partial<Look>): MeshStandardMaterial {
+  const color = new Color(look.image ? '#ffffff' : look.color);
+  const common = { name: material.name, side: material.side, color };
+  if (look.roughness !== undefined)
+    return new MeshStandardMaterial({
+      ...common,
+      roughness: look.roughness,
+      metalness: look.metalness ?? 0,
+    });
+  const { roughness = 0.85, metalness = 0 } = material as Partial<MeshStandardMaterial>;
+  const { transparent, opacity, depthWrite } = material;
+  return new MeshStandardMaterial({
+    ...common,
+    roughness,
+    metalness,
+    transparent,
+    opacity,
+    depthWrite,
+  });
 }

@@ -1,7 +1,15 @@
 import { meshEdges, meshNormal, type Mesh } from '../space/mesh';
-import type { Opening, PlanLayer, Point3, ProjectDocument, Wall } from '../document/schema';
+import { ellipse } from '../furniture/shapes';
+import type { Light, Opening, PlanLayer, Point3, ProjectDocument, Wall } from '../document/schema';
 import type { Edge, Region } from '../space/analyze';
-import { locate, placeAt, planOfLevel, wallPoint, type LevelPlan } from '../space/plan';
+import {
+  locate,
+  placeAt,
+  planOfLevel,
+  wallPoint,
+  type BodyPlan,
+  type LevelPlan,
+} from '../space/plan';
 import {
   clip,
   contains,
@@ -59,7 +67,7 @@ export function drawPlan(document: ProjectDocument, levelId: string, scale: numb
   const shapes: Shape[] = [
     ...drawWalls(plan),
     ...plan.openings.flatMap((opening) => drawOpening(plan, opening, lengthDisplay, scale)),
-    ...drawBodies(plan),
+    ...drawBodies(plan, scale),
     ...drawLights(plan, scale),
     ...drawRooms(plan, scale),
     ...drawDimensions(plan, lengthDisplay, scale),
@@ -201,27 +209,128 @@ function readable([x, y]: Vec2): number {
   return angle <= -90 ? angle + 180 : angle;
 }
 
-function drawBodies(plan: LevelPlan): Shape[] {
-  return plan.bodies.flatMap(({ placement, definition, footprint }): Shape[] => {
+/** Ab dieser Höhe liegt ein Möbel über der Schnittebene des Grundrisses und erscheint gestrichelt. */
+const ABOVE = 1000;
+
+/** Höhe der Großbuchstaben, dazu ihre mittlere Breite und die Zeilenhöhe im Verhältnis dazu. */
+const NAME_SIZE = 1.8;
+const LETTER_WIDTH = 0.74;
+const LINE_HEIGHT = 1.3;
+/** Halbmesser des Zeichens für eine Leuchte. */
+const LAMP_SIGN = 1.8;
+
+/**
+ * Wessen Name im Plan steht. Liegen zwei Namen übereinander, ist keiner lesbar, deshalb bleibt nur
+ * einer: zuerst der von Möbeln am Boden, darunter der des kleineren. Leuchten haben statt eines
+ * Namens ihr Zeichen, und auch darüber steht kein Name.
+ */
+function namedBodies(plan: LevelPlan, scale: number): Set<string> {
+  const isLamp = ({ definition }: BodyPlan) =>
+    'light' in definition && definition.light !== undefined;
+  const labels = plan.bodies
+    .filter((body) => !isLamp(body))
+    .map(({ placement, definition, footprint }) => {
+      const [a, b, c, d] = footprint as [Vec2, Vec2, Vec2, Vec2];
+      const along = unit(minus(b, a)).map(Math.abs);
+      const length = (placement.name ?? definition.name).length * LETTER_WIDTH * NAME_SIZE * scale;
+      const height = LINE_HEIGHT * NAME_SIZE * scale;
+      return {
+        id: placement.id,
+        center: times(plus(a, c), 0.5),
+        reach: [
+          (along[0]! * length + along[1]! * height) / 2,
+          (along[1]! * length + along[0]! * height) / 2,
+        ],
+        above: placement.transform.position[2] >= ABOVE,
+        area: Math.hypot(...minus(b, a)) * Math.hypot(...minus(d, a)),
+      };
+    })
+    .sort((one, two) => Number(one.above) - Number(two.above) || one.area - two.area);
+  const taken = plan.bodies.filter(isLamp).map(({ placement }) => ({
+    center: placement.transform.position.slice(0, 2),
+    reach: [LAMP_SIGN * scale, LAMP_SIGN * scale],
+  }));
+  const shown = new Set<string>();
+  for (const label of labels) {
+    const covered = taken.some(({ center, reach }) =>
+      [0, 1].every(
+        (axis) => Math.abs(center[axis]! - label.center[axis]!) < reach[axis]! + label.reach[axis]!,
+      ),
+    );
+    if (covered) continue;
+    taken.push(label);
+    shown.add(label.id);
+  }
+  return shown;
+}
+
+function drawBodies(plan: LevelPlan, scale: number): Shape[] {
+  const named = namedBodies(plan, scale);
+  return plan.bodies.flatMap((body): Shape[] => {
+    const { placement, definition, footprint } = body;
     const common = { layer: 'furniture', id: placement.id } as const;
     const [a, b, c, d] = footprint as [Vec2, Vec2, Vec2, Vec2];
+    const outlines = partOutlines(body);
+    const dashed = outlines.length > 0 && placement.transform.position[2] >= ABOVE;
     const lines = (
       definition.kind === 'mesh'
         ? topEdges(definition, placeAt(placement.transform, definition.size))
-        : ([a, b, c, d] as const).map((from, i): [Vec2, Vec2] => [from, footprint[(i + 1) % 4]!])
-    ).map(([from, to]): Shape => ({ kind: 'line', ...common, from, to, pen: 'edge' }));
+        : outlines.length > 0
+          ? outlines
+          : ([a, b, c, d] as const).map((from, i): [Vec2, Vec2] => [from, footprint[(i + 1) % 4]!])
+    ).map(([from, to]): Shape => ({
+      kind: 'line',
+      ...common,
+      from,
+      to,
+      pen: 'edge',
+      ...(dashed && { dashed }),
+    }));
+    const [x, y] = placement.transform.position;
+    const lit = 'light' in definition && definition.light;
     return [
       ...lines,
-      {
-        kind: 'text',
-        ...common,
-        at: times(plus(a, c), 0.5),
-        text: placement.name ?? definition.name,
-        size: 1.8,
-        angle: readable(unit(minus(b, a))),
-      },
+      ...(lit ? lampSign(common, [x, y], lit.kind, scale) : []),
+      ...(named.has(placement.id)
+        ? [
+            {
+              kind: 'text',
+              ...common,
+              at: times(plus(a, c), 0.5),
+              text: placement.name ?? definition.name,
+              size: NAME_SIZE,
+              angle: readable(unit(minus(b, a))),
+            } as const,
+          ]
+        : []),
     ];
   });
+}
+
+/** Umrisse der Teile, die den Gegenstand im Plan erkennbar machen, samt Ausschnitten. */
+function partOutlines({ placement, definition, parts = [] }: BodyPlan): [Vec2, Vec2][] {
+  const place = placeAt(placement.transform, definition.size);
+  return parts
+    .filter(({ drawn }) => drawn)
+    .flatMap(({ origin, size, shape, hole }) => {
+      const rectangle = ([x, y]: Vec2, [width, depth]: Vec2): Vec2[] => [
+        [x, y],
+        [x + width, y],
+        [x + width, y + depth],
+        [x, y + depth],
+      ];
+      const rings = [
+        shape === 'cylinder' ? ellipse(size[0], size[1]) : rectangle([0, 0], [size[0], size[1]]),
+        ...(hole ? [rectangle(hole.origin, hole.size)] : []),
+      ];
+      return rings.flatMap((ring) => {
+        const placed = ring.map(([x, y]): Vec2 => {
+          const [px, py] = place([origin[0] + x, origin[1] + y, 0]);
+          return [px, py];
+        });
+        return placed.map((from, i): [Vec2, Vec2] => [from, placed[(i + 1) % placed.length]!]);
+      });
+    });
 }
 
 /** Kanten aller Flächen, die nach oben zeigen. So sieht man den Körper von oben. */
@@ -245,31 +354,34 @@ function topEdges(mesh: Mesh, place: (point: Point3) => Point3): [Vec2, Vec2][] 
 
 /** Leuchte als Kreis mit Kreuz, der Strahler zusätzlich mit innerem Kreis. */
 function drawLights(plan: LevelPlan, scale: number): Shape[] {
-  return plan.lights.flatMap(({ id, kind, position }): Shape[] => {
-    const common = { layer: 'lights', id, pen: 'thin' } as const;
-    const center: Vec2 = [position[0], position[1]];
-    const ring = (radius: number) =>
-      [0, 180].map((from): Shape => ({
-        kind: 'arc',
-        ...common,
-        center,
-        radius,
-        from,
-        to: from + 180,
-      }));
-    const reach = 1.8 * scale;
-    const arm = reach * Math.SQRT1_2;
-    const cross = [
-      [arm, arm],
-      [arm, -arm],
-    ].map(([x, y]): Shape => ({
-      kind: 'line',
+  return plan.lights.flatMap(({ id, kind, position }) =>
+    lampSign({ layer: 'lights', id }, [position[0], position[1]], kind, scale),
+  );
+}
+
+function lampSign(owner: Common, center: Vec2, kind: Light['kind'], scale: number): Shape[] {
+  const common = { ...owner, pen: 'thin' } as const;
+  const ring = (radius: number) =>
+    [0, 180].map((from): Shape => ({
+      kind: 'arc',
       ...common,
-      from: [center[0] - x!, center[1] - y!],
-      to: [center[0] + x!, center[1] + y!],
+      center,
+      radius,
+      from,
+      to: from + 180,
     }));
-    return [...ring(reach), ...cross, ...(kind === 'spot' ? ring(reach / 2) : [])];
-  });
+  const reach = LAMP_SIGN * scale;
+  const arm = reach * Math.SQRT1_2;
+  const cross = [
+    [arm, arm],
+    [arm, -arm],
+  ].map(([x, y]): Shape => ({
+    kind: 'line',
+    ...common,
+    from: [center[0] - x!, center[1] - y!],
+    to: [center[0] + x!, center[1] + y!],
+  }));
+  return [...ring(reach), ...cross, ...(kind === 'spot' ? ring(reach / 2) : [])];
 }
 
 function drawRooms(plan: LevelPlan, scale: number): Shape[] {

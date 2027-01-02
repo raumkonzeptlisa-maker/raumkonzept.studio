@@ -8,6 +8,7 @@ import {
   exampleCosts,
   execute,
   FURNITURE_TEMPLATES,
+  isMadeToMeasure,
   keysOf,
   mayRemove,
   mayReplace,
@@ -102,6 +103,7 @@ describe('Referenzkalkulation (Spezifikation v0.4.1, Anhang D)', () => {
 
   it('dieselben Regeln gehen bei jeder Vorlage auf', () => {
     for (const template of Object.values(FURNITURE_TEMPLATES)) {
+      if (!isMadeToMeasure(template as Pick<Furniture, 'rules'>)) continue;
       const furniture = { ...cabinet, ...structuredClone(template) } as Furniture;
       expect(costFurniture(furniture, 2, rules).net).toBeGreaterThan(0);
     }

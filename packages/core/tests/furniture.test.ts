@@ -22,6 +22,8 @@ import {
 import { addLevel, LATER, LEVEL, run, start, uid } from './helpers';
 
 const IDS = Object.keys(FURNITURE_TEMPLATES) as TemplateId[];
+/** Aus Platten, darum in fast jeder Größe möglich. Alles andere prüft `furnishing.test.ts`. */
+const JOINERY: TemplateId[] = ['cabinet', 'shelf', 'drawers', 'table'];
 const furniture = (id: TemplateId, changes: Partial<Furniture> = {}) =>
   ({
     ...structuredClone(FURNITURE_TEMPLATES[id]),
@@ -165,7 +167,7 @@ describe('Alle Vorlagen', () => {
       seed = (seed * 48_271) % 2_147_483_647;
       return Math.round(from + ((to - from) * seed) / 2_147_483_647);
     };
-    for (const id of IDS)
+    for (const id of JOINERY)
       for (let i = 0; i < 40; i += 1) {
         const size: Point3 = [next(600, 4000), next(300, 900), next(700, 2600)];
         const base = furniture(id, { size });
@@ -188,7 +190,11 @@ describe('Alle Vorlagen', () => {
       const solids = solidsOf(planOfLevel(document, LEVEL)!);
       const parts = partsOf(furniture(id));
       expect(solids).toHaveLength(parts.length);
-      const volume = parts.reduce((sum, { size }) => sum + size[0] * size[1] * size[2], 0);
+      const volume = parts.reduce(
+        (sum, { size, hole }) =>
+          sum + (size[0] * size[1] - (hole ? hole.size[0] * hole.size[1] : 0)) * size[2],
+        0,
+      );
       expect(solids.reduce((sum, solid) => sum + volumeOf(solid), 0) / volume).toBeCloseTo(1, 9);
       // Um 90 Grad gedreht: Die Breite läuft jetzt entlang y, die Vorderseite zeigt nach rechts.
       const xs = solids.flatMap(({ polygon }) => polygon.map(([x]) => x));

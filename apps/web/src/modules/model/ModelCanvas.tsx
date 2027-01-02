@@ -181,6 +181,7 @@ export function ModelCanvas({ plan, models, images }: Props) {
       colliding: new Set(collisions.map(({ id }) => id)),
       // Von innen gehört die Decke dazu, von außen würde sie alles verdecken.
       ceiling: walking && !cut,
+      lit: document.settings.lighting?.mode === 'real',
     });
     rig.update(shown, document.settings.lighting, {
       hidden: layers('hidden'),

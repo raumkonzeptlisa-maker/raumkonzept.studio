@@ -165,6 +165,30 @@ describe('Lichtwege', () => {
     expect(mean(render(shaded, 40), 40)).toBeLessThan(mean(render(open, 40), 40) / 200);
   });
 
+  it('durch den eigenen Schirm geht das Licht einer Leuchte, durch einen fremden nicht', () => {
+    const light = {
+      position: [0, 2, 0] as Triple,
+      intensity: [100, 100, 100] as Triple,
+      radius: 0.01,
+    };
+    const camera = {
+      position: [0, 1, 0] as Triple,
+      right: [0.02, 0, 0] as Triple,
+      up: [0, 0, -0.02] as Triple,
+      forward: [0, -1, 0] as Triple,
+    };
+    const shade = quad([-1, 1.5, -1], [2, 0, 0], [0, 0, 2]);
+    const below = (lamp: number) => {
+      const materialOf = new Uint16Array([0, 0, 1, 1]);
+      const materials = [matte(0.5), matte(0.5, { lamp })];
+      const input = scene([...floor, ...shade], { lights: [light], camera, materialOf, materials });
+      return mean(render(input, 40), 40);
+    };
+    const open = mean(render(scene(floor, { lights: [light], camera }), 40), 40);
+    expect(below(0) / open).toBeGreaterThan(0.95);
+    expect(below(1) / open).toBeLessThan(0.05);
+  });
+
   it('in einem geschlossenen Raum stimmt das mehrfach zurückgeworfene Licht', () => {
     // Ulbricht: mittlere Beleuchtung der Wände aus Rückwürfen = Φ/A · ρ/(1-ρ).
     const rho = 0.5;

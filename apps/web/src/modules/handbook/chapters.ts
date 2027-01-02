@@ -115,7 +115,11 @@ export const CHAPTERS: readonly Chapter[] = [
       ],
       [
         'Möbel',
-        '„Möbel“ stellt Schrank, Regal, Schubladenschrank oder Tisch auf. Jedes Maß nimmt eine Zahl oder eine Formel, zum Beispiel aufrunden(breite / 600).',
+        '„Möbel“ öffnet eine Auswahl nach Räumen mit Suche, vom Sofa bis zum Waschtisch. Jedes Maß nimmt eine Zahl oder eine Formel, zum Beispiel aufrunden(breite / 600).',
+      ],
+      [
+        'Küchenzeile',
+        'Schränke nebeneinander aufstellen und aneinander ziehen, sie rasten bündig ein. Die Arbeitsplatte ist ein eigenes Möbel und bekommt die Länge der Zeile. Hängeschränke kommen gleich in passender Höhe.',
       ],
       [
         'Eigene Formen',
@@ -125,8 +129,16 @@ export const CHAPTERS: readonly Chapter[] = [
         'Materialien',
         'Im Panel „Materialien“ Farbe oder Bild mit seiner wirklichen Größe anlegen und Wänden, Böden und Körpern zuweisen.',
       ],
+      [
+        'Stoff wechseln',
+        'Ein Modell aus einer Datei anklicken. Unter „Materialien am Modell“ bekommt jedes Teil, zum Beispiel Bezug oder Füße, ein eigenes Material. „Alles wie in der Datei“ stellt den Ursprung her. Das gilt für alle gleichen Stücke, „Nur dieses ändern“ löst eines davon heraus.',
+      ],
       ['Ansichten', '„Ansicht speichern“ merkt sich Blick und Schnitt.'],
       ['Licht', 'Das Panel „Licht“ stellt Ort, Zeit und Leuchten ein.'],
+      [
+        'Leuchten',
+        'Hänge-, Steh- und Tischleuchten stehen unter „Möbel“. Körper und Licht gehören zusammen und bewegen sich gemeinsam. „Leuchte“ im Panel „Licht“ setzt nur einen Lichtpunkt.',
+      ],
       [
         'Gerechnetes Bild',
         '„Bild rechnen“ im Panel „Bild“ nimmt den jetzigen Blick. Das dauert je nach Rechner einige Minuten, die Arbeit geht währenddessen weiter.',
@@ -147,8 +159,20 @@ export const CHAPTERS: readonly Chapter[] = [
         '„Artikel anlegen“ in der „Bibliothek“ oder mit „Importieren“ viele auf einmal aus einer CSV-Tabelle übernehmen.',
       ],
       [
+        '3D-Modell',
+        'Beim Artikel unter „Bild, Modell und Oberfläche“ eine Datei aussuchen, zum Beispiel OBJ, 3DS, FBX oder GLB. Zugehörige Bilder gleich mit auswählen. Herkunft und Nutzungsrecht gehören dazu.',
+      ],
+      [
         'Aufstellen',
-        'Im „Modell“ das Panel „Bibliothek“ öffnen. Flächenware wie Parkett wird mit „Als Material“ übernommen und dann einem Boden oder einer Wand zugewiesen.',
+        'Im „Modell“ das Panel „Bibliothek“ öffnen und „Aufstellen“ wählen. „Dem gewählten Möbel zuordnen“ gibt einem vorhandenen Möbel Name und Preis des Artikels. Flächenware wie Parkett wird mit „Als Material“ übernommen und dann einem Boden oder einer Wand zugewiesen.',
+      ],
+      [
+        'Ausführungen',
+        'Beim Artikel festlegen, welches „Teil des Modells mit der Farbe der Ausführung“ erscheint. Am aufgestellten Möbel lässt sich die „Ausführung“ danach wechseln, Farbe, Artikelnummer und Preis ändern sich mit.',
+      ],
+      [
+        'Leuchten',
+        'Mit „Ist eine Leuchte“ bekommt ein Artikel Helligkeit und Lichtfarbe. Aufgestellt leuchtet er im Modell und zählt im Angebot einmal.',
       ],
       [
         'Preis geändert',
@@ -273,11 +297,11 @@ export const CHAPTERS: readonly Chapter[] = [
       ],
       [
         'STEP, OBJ, STL, GLB',
-        '„Modell aus Datei“ im Modell. Hinaus gehen sie mit „Als GLB“ und unter „Andere Formate“.',
+        '„Modell aus Datei“ im Modell oder beim Artikel unter „Bild, Modell und Oberfläche“. Hinaus gehen sie mit „Als GLB“ und unter „Andere Formate“.',
       ],
       [
         'GLTF, FBX, DAE, 3DS',
-        '„Modell aus Datei“, zugehörige Bilder bitte mit auswählen. Hinaus geht keines davon.',
+        'auf denselben zwei Wegen, zugehörige Bilder bitte mit auswählen. Hinaus geht keines davon.',
       ],
       ['USDZ', 'nur hinaus, für die Ansicht im Raum auf iPhone und iPad.'],
       [

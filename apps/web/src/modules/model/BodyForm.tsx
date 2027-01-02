@@ -1,5 +1,11 @@
-import type { Command, Placement, Point3 } from '@interior-studio/core';
-import { CopyIcon, RotateCcwIcon } from 'lucide-react';
+import {
+  isMadeToMeasure,
+  newId,
+  type Command,
+  type Placement,
+  type Point3,
+} from '@interior-studio/core';
+import { CopyIcon, RotateCcwIcon, SplitIcon } from 'lucide-react';
 import type { FormProps } from '@/modules/plan/ElementsPanel';
 import { LengthInput } from '@/modules/plan/LengthInput';
 import { setPlan, usePlan } from '@/modules/plan/plan-state';
@@ -8,9 +14,12 @@ import { useDraft } from '@/modules/projects/drafts';
 import { Button } from '@/ui/button';
 import { Field } from '@/ui/field';
 import { Input } from '@/ui/input';
+import { ArticleForm } from './ArticleForm';
 import { repeatCommand } from './bodies';
 import { FurnitureForm } from './FurnitureForm';
+import { LightFields } from './LightFields';
 import { MaterialSelect } from './MaterialSelect';
+import { ModelPartsForm } from './ModelPartsForm';
 import { ShapeForm } from './ShapeForm';
 
 export type DefinitionChanges = Extract<Command, { type: 'updateDefinition' }>['changes'];
@@ -41,6 +50,8 @@ export function BodyForm({
   const uses = Object.values(document.entities.placements).filter(
     ({ ref }) => 'definitionId' in ref && ref.definitionId === definition.id,
   ).length;
+  const product = 'productId' in definition ? definition.productId : undefined;
+  const light = 'light' in definition ? definition.light : undefined;
   const repeat = () => {
     const command = repeatCommand(plan, placement.id);
     if (command && run(command) === undefined) setPlan({ selection: createdBy(command) });
@@ -51,9 +62,22 @@ export function BodyForm({
         {(control) => <Input {...control} {...name.input} disabled={disabled} />}
       </Field>
       {uses > 1 && (
-        <p className="text-muted-foreground">
-          {uses}-mal aufgestellt. Name, Maße und Aussehen gelten für alle.
-        </p>
+        <div className="grid justify-items-start gap-1">
+          <p className="text-muted-foreground">
+            {uses}-mal aufgestellt. Name, Maße und Aussehen gelten für alle.
+          </p>
+          <Button
+            variant="outline"
+            size="xs"
+            disabled={disabled}
+            title="Danach wirken Änderungen hier nicht mehr auf die anderen"
+            onClick={() =>
+              run({ type: 'separateBody', placementId: placement.id, definitionId: newId() })
+            }
+          >
+            <SplitIcon /> Nur dieses ändern
+          </Button>
+        </div>
       )}
       {SIZES.map((label, axis) => (
         <LengthInput
@@ -107,6 +131,50 @@ export function BodyForm({
           disabled={disabled}
           onChange={(materialId) => change({ materialId })}
         />
+      )}
+      {product !== undefined && (
+        <ArticleForm
+          productId={product}
+          kind={
+            definition.kind === 'box' || definition.kind === 'model' ? definition.kind : 'other'
+          }
+          disabled={disabled}
+          assign={(changes, data) =>
+            run({
+              type: 'updateDefinition',
+              id: definition.id,
+              changes,
+              ...(data && { product: data }),
+            })
+          }
+        />
+      )}
+      {product === undefined && definition.kind === 'furniture' && !isMadeToMeasure(definition) && (
+        <p className="text-muted-foreground">
+          Dieses Möbel wird gekauft. Einen Preis bekommt es mit einem Artikel aus dem Panel
+          „Bibliothek“.
+        </p>
+      )}
+      {light && (
+        <fieldset className="grid gap-2">
+          <legend className="mb-1 font-medium">Licht</legend>
+          <LightFields
+            light={light}
+            disabled={disabled}
+            onChange={(changes) => change({ light: { ...light, ...changes } })}
+          />
+          <LengthInput
+            label="Lichtquelle ab Unterkante"
+            value={light.height}
+            min={0}
+            max={20_000}
+            disabled={disabled}
+            onChange={(height) => change({ light: { ...light, height } })}
+          />
+        </fieldset>
+      )}
+      {definition.kind === 'model' && (
+        <ModelPartsForm definition={definition} disabled={disabled} change={change} />
       )}
       {definition.kind === 'furniture' && (
         <FurnitureForm furniture={definition} disabled={disabled} change={change} />

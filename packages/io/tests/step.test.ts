@@ -2,12 +2,14 @@ import {
   createDocument,
   execute,
   exchangeParts,
+  FURNITURE_TEMPLATES,
   meshVolume,
   newId,
   planOfLevel,
   startHistory,
   wallsAroundRoom,
   type Command,
+  type DefinitionData,
 } from '@interior-studio/core';
 import { OcctKernel } from 'occt-wasm';
 import { beforeAll, describe, expect, it } from 'vitest';
@@ -16,13 +18,13 @@ import { boundsOfMeshes, writeStep, type StepPart } from '../src/index';
 
 const AT = '2027-01-02T09:00:00.000Z';
 const encode = (text: string) => new TextEncoder().encode(text);
+const level = newId();
 let occt: OcctKernel;
 beforeAll(async () => {
   occt = await OcctKernel.init();
 });
 
-function room(): StepPart[] {
-  const level = newId();
+function room(...more: Command[]): StepPart[] {
   const walls = wallsAroundRoom(undefined, [0, 0], [4000, 3000], 240).map((wall) => ({
     ...wall,
     id: newId(),
@@ -52,6 +54,7 @@ function room(): StepPart[] {
       position: [1500, 1500, 0],
       rotation: 30,
     },
+    ...more,
   ];
   const { document } = commands.reduce(
     (all, command) => execute(all, command, AT),
@@ -81,6 +84,27 @@ describe('STEP', () => {
       expect(measured[i]! / volume).toBeCloseTo(1, 6);
     });
   });
+
+  it('runde Teile und Ausschnitte bleiben geschlossene Körper', () => {
+    const parts = room(
+      ...(['chair', 'floorLamp', 'worktopCutout'] as const).map((id, i): Command => ({
+        type: 'addBody',
+        id: newId(),
+        definitionId: newId(),
+        definition: {
+          ...structuredClone(FURNITURE_TEMPLATES[id]),
+          kind: 'furniture',
+        } as DefinitionData,
+        levelId: level,
+        position: [9000 + i * 4000, 0, 0],
+        rotation: 20,
+      })),
+    );
+    const shape = occt.importStep(writeStep(parts, 'Erdgeschoss', AT));
+    const solids = occt.getSubShapes(shape, 'solid');
+    expect(solids).toHaveLength(parts.flatMap(({ solids: own }) => own).length);
+    expect(solids.every((solid) => occt.isValid(solid))).toBe(true);
+  }, 20_000);
 
   it('liest Namen, Farben und Maße zurück', async () => {
     const meshes = await readStep(encode(writeStep(room(), 'Erdgeschoss', AT)));

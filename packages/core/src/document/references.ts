@@ -47,14 +47,17 @@ export function referencesOf(document: ProjectDocument, table: TableName, id: st
     for (const item of document.entities.presentations[id]?.items ?? [])
       add('items.boardId', 'boards', item.boardId);
   if (table === 'underlays') add('levelId', 'levels', document.entities.underlays[id]?.levelId);
-  if (table === 'lights') add('levelId', 'levels', document.entities.lights[id]?.levelId);
+  if (table === 'lights') {
+    add('levelId', 'levels', document.entities.lights[id]?.levelId);
+    add('productId', 'products', document.entities.lights[id]?.productId);
+  }
   if (table === 'definitions') {
     const definition = document.entities.definitions[id];
-    if (definition?.kind === 'box' || definition?.kind === 'model')
+    if (definition && definition.kind !== 'mesh')
       add('productId', 'products', definition.productId);
     if (definition?.kind === 'box' || definition?.kind === 'mesh')
       add('materialId', 'materials', definition.materialId);
-    if (definition?.kind === 'furniture')
+    if (definition?.kind === 'furniture' || definition?.kind === 'model')
       for (const [slot, materialId] of Object.entries(definition.materials ?? {}))
         add(`materials.${slot}`, 'materials', materialId);
   }

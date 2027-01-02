@@ -14,7 +14,21 @@ export interface Part {
   size: Point3;
   /** Wie viele lange und kurze Kanten einen Anleimer bekommen. */
   edges?: { long: number; short: number };
+  /** Ohne Angabe ein Quader. */
+  shape?: 'rounded' | 'cylinder';
+  radius?: number;
+  /** Ausschnitt ab der Ecke links vorn am Teil. */
+  hole?: { origin: [number, number]; size: [number, number] };
+  /** `false`: Polster, Keramik, Metall und Ähnliches, also nichts für den Zuschnitt. */
+  board?: false;
+  drawn?: true;
 }
+
+/** Ob ein Teil aus einer Platte entsteht. */
+export const isBoard = ({ board }: Pick<Part, 'board'>): boolean => board !== false;
+/** Ob das Möbel nach Maß gebaut wird. Ein Sofa oder Waschtisch wird dagegen gekauft. */
+export const isMadeToMeasure = ({ rules }: Pick<Furniture, 'rules'>): boolean =>
+  rules.some(isBoard);
 
 const MAX_PARTS = 2000;
 const cache = new WeakMap<Furniture, Part[]>();
@@ -49,20 +63,44 @@ export function partsOf(furniture: Furniture): Part[] {
         values.map((value) => round(evaluate(value, inner))) as Point3;
       const size = all(rule.size);
       if (size.some((value) => value <= 0)) throw new FormulaError('number', rule.label);
-      const { key, label, slot, edges } = rule;
+      const { key, label, slot, edges, shape, board, drawn } = rule;
+      const origin = all(rule.origin);
+      const radius = rule.radius === undefined ? 0 : evaluate(rule.radius, inner);
+      const hole = rule.hole && holeOf(rule.hole.map((value) => evaluate(value, inner)));
+      // Ein Ausschnitt braucht ringsum Material, sonst wären es mehrere Teile.
+      if (
+        radius < 0 ||
+        (hole &&
+          [0, 1].some(
+            (axis) =>
+              hole.origin[axis]! < 1 || hole.origin[axis]! + hole.size[axis]! > size[axis]! - 1,
+          ))
+      )
+        throw new FormulaError('number', rule.label);
       parts.push({
         key,
         label,
         index,
         slot,
-        origin: all(rule.origin),
+        origin,
         size,
         ...(edges && { edges }),
+        ...(shape && { shape }),
+        ...(shape === 'rounded' && { radius: round(radius) }),
+        ...(hole && { hole }),
+        ...(board === false && { board }),
+        ...(drawn && { drawn }),
       });
     }
   }
   cache.set(furniture, parts);
   return parts;
+}
+
+/** Breite oder Tiefe null heißt: kein Ausschnitt. */
+function holeOf(values: number[]): Part['hole'] {
+  const [x, y, width, depth] = values.map(round) as [number, number, number, number];
+  return width > 0 && depth > 0 ? { origin: [x, y], size: [width, depth] } : undefined;
 }
 
 /** Ein Tausendstel Millimeter. Gröber gerundet blieben zwischen Teilen Lücken. */

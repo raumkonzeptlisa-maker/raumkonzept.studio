@@ -123,9 +123,13 @@ export const boxMesh = ([width, depth, height]: readonly [number, number, number
 
 const SEGMENTS = 48;
 /** Kreis als Vieleck, das außen genau den Durchmesser hat. */
-export const circle = (diameter: number, center: readonly [number, number] = [0, 0]) =>
-  Array.from({ length: SEGMENTS }, (_, i): [number, number] => {
-    const angle = (2 * Math.PI * i) / SEGMENTS;
+export const circle = (
+  diameter: number,
+  center: readonly [number, number] = [0, 0],
+  segments = SEGMENTS,
+) =>
+  Array.from({ length: segments }, (_, i): [number, number] => {
+    const angle = (2 * Math.PI * i) / segments;
     return [
       center[0] + (diameter / 2) * Math.cos(angle),
       center[1] + (diameter / 2) * Math.sin(angle),

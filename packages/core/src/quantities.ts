@@ -1,6 +1,6 @@
 import type { ProjectDocument } from './document/schema';
 import type { PartGroup } from './furniture/parts';
-import { groupParts } from './furniture/parts';
+import { groupParts, isBoard } from './furniture/parts';
 import { meshVolume } from './space/mesh';
 import { planOfLevel, type LevelPlan } from './space/plan';
 import type { Region } from './space/analyze';
@@ -68,7 +68,7 @@ export function quantitiesOf(document: ProjectDocument): Quantity[] {
           amount: meshVolume(definition),
         });
       if (definition.kind !== 'furniture') continue;
-      for (const { slot, size } of parts ?? []) {
+      for (const { slot, size } of (parts ?? []).filter(isBoard)) {
         const [length, width, thickness] = [...size].sort((a, b) => b - a) as [
           number,
           number,
@@ -127,7 +127,7 @@ export function partListOf(
   return [...found].flatMap(([definitionId, { definition, parts }]) =>
     definition.kind !== 'furniture' || !parts
       ? []
-      : groupParts(parts).map((group) => {
+      : groupParts(parts.filter(isBoard)).map((group) => {
           const materialId = definition.materials?.[group.slot];
           return {
             ...group,

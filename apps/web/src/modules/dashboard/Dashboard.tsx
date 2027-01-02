@@ -5,12 +5,13 @@ import {
   type ProjectStore,
   type ProjectSummary,
 } from '@interior-studio/io';
-import { FolderOpenIcon, PlusIcon } from 'lucide-react';
+import { FolderOpenIcon, PlusIcon, SofaIcon } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ShareDialog, useShareTargets } from '@/modules/studio/ShareDialog';
 import { download, sync } from '@/modules/studio/actions';
 import { deleteStudioProject } from '@/modules/studio/remote';
 import { formatDateTime } from '@/app/format';
+import { openProject } from '@/app/route';
 import { Header } from '@/app/Header';
 import { MainNav } from '@/app/MainNav';
 import { PRODUCT_NAME } from '@/app/product';
@@ -22,6 +23,7 @@ import {
   STATUSES,
 } from '@/app/texts';
 import {
+  createSampleFlat,
   duplicateProject,
   exportProject,
   saveCopy,
@@ -222,6 +224,16 @@ export function Dashboard({ store }: { store: ProjectStore }) {
         <div className="mx-auto grid max-w-6xl gap-5 px-6 py-8">
           <div className="flex flex-wrap items-center gap-3">
             <h2 className="flex-1 text-xl font-semibold">Projekte</h2>
+            {projects !== undefined && (
+              <Button
+                variant="ghost"
+                size="sm"
+                title="Legt ein eingerichtetes Beispiel als eigenes Projekt an. Es lässt sich ändern und wieder löschen."
+                onClick={() => void perform(async () => openProject(await createSampleFlat(store)))}
+              >
+                <SofaIcon /> Musterwohnung anlegen
+              </Button>
+            )}
             {projects !== undefined && projects.length > 0 && (
               <>
                 <Input

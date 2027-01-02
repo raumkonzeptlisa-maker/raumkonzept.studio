@@ -39,11 +39,11 @@ export function useAddBody(plan: LevelPlan) {
   return {
     blocked,
     disabled: !session.editable || blocked !== undefined,
-    add: (definition: DefinitionData, product?: NewProduct) => {
+    add: (definition: DefinitionData, product?: NewProduct, elevation = 0) => {
       // Vor dem Aufstellen kann eine Datei kopiert worden sein. Es gilt der neueste Stand.
       const now = session.getState().history;
       const level = planOfLevel(now.document, plan.level.id) ?? plan;
-      const command = addBodyCommand(now, level, definition, room, product);
+      const command = addBodyCommand(now, level, definition, room, product, elevation);
       session.execute(command);
       setPlan({ tool: 'select', selection: createdBy(command) });
     },

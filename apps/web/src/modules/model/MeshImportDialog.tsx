@@ -38,6 +38,7 @@ interface Props {
   opened: OpenedMesh | undefined;
   busy: boolean;
   error: string | undefined;
+  submitLabel: string;
   onClose: () => void;
   onAccept: (opened: OpenedMesh, setup: MeshSetup) => void;
 }
@@ -54,6 +55,7 @@ function Content({
   opened,
   busy,
   error,
+  submitLabel,
   onAccept,
 }: Omit<Props, 'opened' | 'onClose'> & { opened: OpenedMesh }) {
   const { file, name } = opened;
@@ -124,7 +126,7 @@ function Content({
       )}
       <DialogFooter>
         <Button type="submit" disabled={busy}>
-          Aufstellen
+          {submitLabel}
         </Button>
       </DialogFooter>
     </form>

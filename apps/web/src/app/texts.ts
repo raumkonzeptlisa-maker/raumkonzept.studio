@@ -190,6 +190,8 @@ export function describeCommand(command: Command): string {
       return 'Kopie aufgestellt';
     case 'updateDefinition':
       return 'Körper geändert';
+    case 'separateBody':
+      return 'Einzeln änderbar gemacht';
     case 'reshape':
       return 'Form geändert';
     case 'addLight':

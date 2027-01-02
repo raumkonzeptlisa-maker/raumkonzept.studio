@@ -30,6 +30,12 @@ import type { Hit } from './scene-model';
 /** So viele Leuchten rechnet die Arbeitsansicht gleichzeitig. Das gerechnete Bild kennt alle. */
 export const MAX_LIVE_LIGHTS = 12;
 
+/** Was gerade leuchtet. Das Licht eines Möbels gehört zur Ebene der Möbel. */
+export const shownLamps = (
+  { lights, lamps }: LevelPlan,
+  hidden: ReadonlySet<PlanLayer> = new Set(),
+): Light[] => lamps.filter((lamp) => !hidden.has(lights.includes(lamp) ? 'lights' : 'furniture'));
+
 export interface RigOptions {
   hidden?: ReadonlySet<PlanLayer>;
   selected?: ReadonlySet<string>;
@@ -95,7 +101,8 @@ export class LightRig {
     { hidden, selected, highlight = '#3b82f6' }: RigOptions = {},
   ): void {
     const real = lighting?.mode === 'real' ? lighting : undefined;
-    const lights = hidden?.has('lights') ? [] : plan.lights;
+    const lights = shownLamps(plan, hidden);
+    const single = new Set(plan.lights.map(({ id }) => id));
     const day = real && dayOf(real, lights.length > 0);
     const { center, reach } = extent(plan);
     if (day) {
@@ -128,25 +135,32 @@ export class LightRig {
     }
 
     const scale = day?.scale ?? 0;
-    const key = JSON.stringify([lights, scale]);
+    const key = JSON.stringify([lights, scale, [...single]]);
     if (key !== this.key) {
       this.key = key;
       this.clearLamps();
       lights.forEach((light, index) => {
-        const color = new Color().setRGB(...colorOfKelvin(light.kelvin));
-        const marker = new Mesh(new SphereGeometry(0.05, 16, 12), new MeshBasicMaterial({ color }));
-        marker.position.copy(toScene(light.position));
-        marker.name = 'marker';
-        marker.userData = { id: light.id };
-        this.markers.set(light.id, marker);
-        this.lamps.add(marker);
+        // Eine Leuchte mit Körper ist selbst zu sehen und lässt sich daran anfassen.
+        if (single.has(light.id)) {
+          const color = new Color().setRGB(...colorOfKelvin(light.kelvin));
+          const marker = new Mesh(
+            new SphereGeometry(0.05, 16, 12),
+            new MeshBasicMaterial({ color }),
+          );
+          marker.position.copy(toScene(light.position));
+          marker.name = 'marker';
+          marker.userData = { id: light.id };
+          this.markers.set(light.id, marker);
+          this.lamps.add(marker);
+        }
         // Im gleichmäßigen Arbeitslicht zeigen die Kugeln nur, wo Leuchten sitzen.
         if (!day || index >= MAX_LIVE_LIGHTS) return;
         this.lamps.add(...lampOf(light, scale));
       });
     }
     for (const light of lights) {
-      const marker = this.markers.get(light.id)!;
+      const marker = this.markers.get(light.id);
+      if (!marker) continue;
       if (selected?.has(light.id)) marker.material.color.set(highlight);
       else marker.material.color.setRGB(...colorOfKelvin(light.kelvin));
       marker.scale.setScalar(selected?.has(light.id) ? 1.6 : 1);

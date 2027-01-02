@@ -9,6 +9,7 @@ import type { CuttingSettings } from '../cutting';
 import { cuttingSchema, lightingSchema } from './schema';
 import type {
   Board,
+  BodyLight,
   Presentation,
   CatalogPin,
   CatalogRef,
@@ -62,6 +63,8 @@ export const BOARDS = 'boards';
 export const PRESENTATIONS = 'presentations';
 /** Ebenso für Vorlagen zum Nachzeichnen. */
 export const UNDERLAYS = 'underlays';
+/** Ebenso für Stoffe an Modellen, runde Möbelteile und Leuchten mit Artikel. */
+export const FURNISHING = 'furnishing';
 
 /** `null` entfernt ein freiwilliges Feld. Nicht genannte Felder bleiben, wie sie sind. */
 export type Command =
@@ -183,8 +186,15 @@ export type Command =
         parameters?: Record<string, number | string>;
         /** Material je Platz. `null` nimmt es wieder weg. */
         materials?: Record<string, string | null>;
+        /** Nur Modelle: Farbe je Teil. `null` nimmt sie wieder weg. */
+        colors?: Record<string, string | null>;
+        light?: BodyLight | null;
       };
+      /** Der neue Artikel, falls er noch nicht im Projekt ist. */
+      product?: { id: string; data: ProductData };
     }
+  /** Der aufgestellte Körper bekommt eine eigene Beschreibung und lässt sich allein ändern. */
+  | { type: 'separateBody'; placementId: string; definitionId: string }
   /** Neue Form eines Quaders oder freien Körpers. Überall, wo er steht, bleibt der Rest am Ort. */
   | { type: 'reshape'; id: string; points: Point3[]; faces: number[][][] }
   | {
@@ -214,7 +224,12 @@ export type Command =
   | { type: 'removePresentation'; id: string }
   | { type: 'setCutting'; cutting: CuttingSettings }
   | { type: 'addLight'; id: string; light: LightData }
-  | { type: 'updateLight'; id: string; changes: Partial<LightData> }
+  | {
+      type: 'updateLight';
+      id: string;
+      changes: Partial<Omit<LightData, 'productId'>> & { productId?: string | null };
+      product?: { id: string; data: ProductData };
+    }
   | { type: 'removeLight'; id: string }
   | { type: 'setLighting'; lighting: Lighting }
   | { type: 'addView'; id: string; view: ViewData }
@@ -424,13 +439,21 @@ export function apply(draft: ProjectDocument, command: Command, at: string): Tou
     case 'addLight': {
       requireFeature(draft, BODIES);
       const { id, light } = command;
+      if (light.productId) requireFeature(draft, FURNISHING);
       add(lights, { ...light, id, type: 'light', createdAt: at, updatedAt: at });
       return [{ table: 'lights', id }];
     }
-    case 'updateLight':
-      return update('lights', lights, command.id, command.changes, at);
-    case 'removeLight':
-      return remove('lights', lights, command.id);
+    case 'updateLight': {
+      const before = get(lights, command.id).productId;
+      const extra = addProduct(draft, command.product, at);
+      const touched = update('lights', lights, command.id, command.changes, at);
+      if (get(lights, command.id).productId) requireFeature(draft, FURNISHING);
+      return [...extra, ...touched, ...dropProduct(draft, before)];
+    }
+    case 'removeLight': {
+      const { productId } = get(lights, command.id);
+      return [...remove('lights', lights, command.id), ...dropProduct(draft, productId)];
+    }
     case 'setLighting': {
       const { settings, projectId } = draft;
       if (sameValue(settings.lighting, command.lighting)) return [];
@@ -508,6 +531,7 @@ export function apply(draft: ProjectDocument, command: Command, at: string): Tou
       const times = { createdAt: at, updatedAt: at };
       const extra = addProduct(draft, command.product, at);
       add(definitions, { ...definition, id: definitionId, type: 'definition', ...times });
+      if (isFurnishing(definition)) requireFeature(draft, FURNISHING);
       add(placements, {
         id,
         type: 'placement',
@@ -536,8 +560,26 @@ export function apply(draft: ProjectDocument, command: Command, at: string): Tou
       });
       return [{ table: 'placements', id }];
     }
-    case 'updateDefinition':
-      return updateDefinition(draft, command.id, command.changes, at);
+    case 'updateDefinition': {
+      const old = get(definitions, command.id);
+      const before = 'productId' in old ? old.productId : undefined;
+      if (command.changes.productId && old.kind === 'mesh')
+        throw new CommandError('invalid', 'productId');
+      const extra = addProduct(draft, command.product, at);
+      const touched = updateDefinition(draft, command.id, command.changes, at);
+      return [...extra, ...touched, ...dropProduct(draft, before)];
+    }
+    case 'separateBody': {
+      const { placementId, definitionId } = command;
+      const { ref } = get(placements, placementId);
+      if (!('definitionId' in ref)) throw new CommandError('invalid', 'ref');
+      const copy = current(draft).entities.definitions[ref.definitionId]!;
+      add(definitions, { ...copy, id: definitionId, createdAt: at, updatedAt: at });
+      return [
+        { table: 'definitions', id: definitionId },
+        ...update('placements', placements, placementId, { ref: { definitionId } }, at),
+      ];
+    }
     case 'reshape':
       return reshape(draft, command.id, command, at);
 
@@ -576,7 +618,10 @@ export function apply(draft: ProjectDocument, command: Command, at: string): Tou
             ...updateDefinition(
               draft,
               definition.id,
-              { ...(definition.name === before && { name }), ...(size && { size }) },
+              {
+                ...(definition.name === before && { name }),
+                ...(size && definition.kind !== 'furniture' && { size }),
+              },
               at,
             ),
           );
@@ -670,30 +715,64 @@ export function apply(draft: ProjectDocument, command: Command, at: string): Tou
 function updateDefinition(
   draft: ProjectDocument,
   id: string,
-  { parameters, materials, ...changes }: Extract<Command, { type: 'updateDefinition' }>['changes'],
+  {
+    parameters,
+    materials,
+    colors,
+    ...changes
+  }: Extract<Command, { type: 'updateDefinition' }>['changes'],
   at: string,
 ): Touched {
   const definition = current(draft).entities.definitions[get(draft.entities.definitions, id).id]!;
   const more: Record<string, unknown> = {};
   if (parameters && definition.kind === 'furniture') {
-    const merged = { ...definition.parameters };
+    const own = { ...definition.parameters };
     for (const [name, value] of Object.entries(parameters)) {
-      if (!Object.hasOwn(merged, name)) throw new CommandError('not-found', name);
-      merged[name] = { ...merged[name]!, value };
+      if (!Object.hasOwn(own, name)) throw new CommandError('not-found', name);
+      own[name] = { ...own[name]!, value };
     }
-    more.parameters = merged;
+    more.parameters = own;
   }
-  if (materials && definition.kind === 'furniture') {
-    const merged = Object.entries({ ...definition.materials, ...materials }).filter(
-      (entry): entry is [string, string] => entry[1] !== null,
-    );
-    more.materials = merged.length > 0 ? Object.fromEntries(merged) : null;
+  if (materials && (definition.kind === 'furniture' || definition.kind === 'model'))
+    more.materials = merged(definition.materials, materials);
+  if (colors && definition.kind === 'model') more.colors = merged(definition.colors, colors);
+  if (changes.size && !changes.light && 'light' in definition && definition.light) {
+    const factor = changes.size[2] / definition.size[2];
+    more.light = { ...definition.light, height: definition.light.height * factor };
   }
   if (changes.size && definition.kind === 'mesh') {
     const factor = changes.size.map((value, axis) => value / definition.size[axis]!);
     more.points = definition.points.map((point) => point.map((value, i) => value * factor[i]!));
   }
-  return update('definitions', draft.entities.definitions, id, { ...changes, ...more }, at);
+  const touched = update(
+    'definitions',
+    draft.entities.definitions,
+    id,
+    { ...changes, ...more },
+    at,
+  );
+  if (touched.length > 0 && isFurnishing(current(draft).entities.definitions[id]!))
+    requireFeature(draft, FURNISHING);
+  return touched;
+}
+
+/** Alte und neue Zuordnungen zusammen. `null` heißt: keine übrig. */
+function merged(old: Record<string, string> | undefined, next: Record<string, string | null>) {
+  const entries = Object.entries({ ...old, ...next }).filter(([, value]) => value !== null);
+  return entries.length > 0 ? Object.fromEntries(entries) : null;
+}
+
+/** Ob ein älteres Programm an diesem Körper etwas übersehen würde. */
+function isFurnishing(definition: DefinitionData): boolean {
+  if ('light' in definition && definition.light) return true;
+  if (definition.kind === 'model') return Boolean(definition.materials ?? definition.colors);
+  if (definition.kind !== 'furniture') return false;
+  return (
+    definition.productId !== undefined ||
+    definition.rules.some(
+      ({ shape, hole, board, drawn }) => shape ?? hole ?? drawn ?? board === false,
+    )
+  );
 }
 
 function reshape(draft: ProjectDocument, id: string, { points, faces }: Mesh, at: string): Touched {
@@ -737,7 +816,7 @@ function removeMaterial(draft: ProjectDocument, id: string, at: string): Touched
   for (const definition of Object.values(definitions)) {
     if ('materialId' in definition && definition.materialId === id)
       touched.push(...updateDefinition(draft, definition.id, { materialId: null }, at));
-    if (definition.kind !== 'furniture') continue;
+    if (definition.kind !== 'furniture' && definition.kind !== 'model') continue;
     const used = Object.entries(definition.materials ?? {}).filter(([, own]) => own === id);
     if (used.length === 0) continue;
     const cleared = Object.fromEntries(used.map(([slot]) => [slot, null]));
@@ -763,10 +842,11 @@ function addProduct(
 
 /** Ein Artikel ohne Verwendung bleibt nicht unsichtbar im Projekt zurück. */
 function dropProduct(draft: ProjectDocument, id: string | undefined): Touched {
-  const { products, materials, definitions, boards } = draft.entities;
+  const { products, materials, definitions, boards, lights } = draft.entities;
   if (id === undefined || !products[id]) return [];
   const used =
     Object.values(materials).some((material) => material.productId === id) ||
+    Object.values(lights).some((light) => light.productId === id) ||
     Object.values(definitions).some((one) => 'productId' in one && one.productId === id) ||
     Object.values(boards).some((board) => productsOn(board).includes(id));
   return used ? [] : remove('products', products, id);

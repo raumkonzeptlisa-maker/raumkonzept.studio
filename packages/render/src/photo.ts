@@ -19,7 +19,7 @@ import {
   type Texture,
 } from 'three';
 import { applyCamera, toScene, type CameraState } from './camera';
-import { candela, dayOf, lampColor } from './light-rig';
+import { candela, dayOf, lampColor, shownLamps } from './light-rig';
 import { SceneModel } from './scene-model';
 import {
   skyAt,
@@ -113,14 +113,17 @@ export function traceScene(
     ...(options.models && { models: options.models }),
     ...(options.images && { images: options.images }),
     ceiling: inside && !options.cut,
+    lit: options.lighting?.mode === 'real',
   });
   model.root.updateMatrixWorld(true);
 
+  const lamps = shownLamps(plan, options.hidden);
+  const bodyOf = new Map(lamps.map(({ id }, index) => [id, index]));
   const materials: TraceMaterial[] = [];
   const images: TraceImage[] = [];
   const known = new Map<MeshStandardMaterial, number>();
   const sources = new Map<unknown, number | undefined>();
-  const materialIndex = (source: MeshStandardMaterial, glass: boolean): number => {
+  const materialIndex = (source: MeshStandardMaterial, glass: boolean, lamp?: number): number => {
     const found = known.get(source);
     if (found !== undefined) return found;
     const material: TraceMaterial = {
@@ -129,6 +132,7 @@ export function traceScene(
       metalness: source.metalness,
       emission: glass ? [0, 0, 0] : tint(source.emissive, source.emissiveIntensity),
       glass,
+      ...(lamp !== undefined && { lamp }),
     };
     if (source.map && !glass) {
       const { map } = source;
@@ -146,12 +150,16 @@ export function traceScene(
     return materials.push(material) - 1;
   };
 
-  const meshes: { mesh: Mesh; glass: boolean }[] = [];
+  const meshes: { mesh: Mesh; glass: boolean; lamp: number | undefined }[] = [];
   for (const node of model.root.children) {
     if (!node.visible) continue;
     node.traverse((object) => {
       if (object instanceof Mesh)
-        meshes.push({ mesh: object, glass: node.userData.kind === 'glass' });
+        meshes.push({
+          mesh: object,
+          glass: node.userData.clear === true,
+          lamp: bodyOf.get(node.userData.id as string),
+        });
     });
   }
   const positions: number[] = [];
@@ -159,7 +167,7 @@ export function traceScene(
   const uvs: number[] = [];
   const materialOf: number[] = [];
   const point = new Vector3();
-  for (const { mesh, glass } of meshes) {
+  for (const { mesh, glass, lamp } of meshes) {
     const { geometry, matrixWorld } = mesh;
     const position = geometry.getAttribute('position');
     const normal = geometry.getAttribute('normal');
@@ -174,7 +182,7 @@ export function traceScene(
     for (const group of groups) {
       const source = list[group.materialIndex ?? 0];
       if (!(source instanceof MeshStandardMaterial) || !source.visible) continue;
-      const index = materialIndex(source, glass);
+      const index = materialIndex(source, glass, lamp);
       const end = Math.min(count, group.start + group.count);
       for (let i = group.start; i + 2 < end; i += 3) {
         for (const at of [i, i + 1, i + 2]) {
@@ -193,7 +201,6 @@ export function traceScene(
   }
   model.dispose();
 
-  const lamps = options.hidden.has('lights') ? [] : plan.lights;
   const day =
     options.lighting?.mode === 'real' ? dayOf(options.lighting, lamps.length > 0) : undefined;
   const { width, height } = options;

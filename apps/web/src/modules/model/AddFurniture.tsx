@@ -1,33 +1,46 @@
 import {
   FURNITURE_TEMPLATES,
-  type DefinitionData,
+  mountingHeight,
   type LevelPlan,
   type TemplateId,
 } from '@interior-studio/core';
 import { ArmchairIcon } from 'lucide-react';
+import { useState } from 'react';
+import { attempt } from '@/app/texts';
 import { Button } from '@/ui/button';
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from '@/ui/dropdown-menu';
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from '@/ui/dialog';
+import { Input } from '@/ui/input';
 import { useAddBody } from './AddBox';
-
-/** Das Möbel bekommt eine eigene Kopie der Vorlage und lässt sich danach frei ändern. */
-export const furnitureFrom = (id: TemplateId): DefinitionData => ({
-  ...(structuredClone(FURNITURE_TEMPLATES[id]) as Omit<
-    Extract<DefinitionData, { kind: 'furniture' }>,
-    'kind'
-  >),
-  kind: 'furniture',
-});
+import { findFurniture, furnitureFrom } from './furniture-search';
 
 export function AddFurniture({ plan }: { plan: LevelPlan }) {
   const { add, blocked, disabled } = useAddBody(plan);
+  const [open, setOpen] = useState(false);
+  const [text, setText] = useState('');
+  const [error, setError] = useState<string>();
+  const groups = findFurniture(text);
+  const show = (next: boolean) => {
+    setOpen(next);
+    setText('');
+    setError(undefined);
+  };
+  const place = (id: TemplateId) => {
+    const problem = attempt(() =>
+      add(furnitureFrom(id), undefined, mountingHeight(id, plan.level.height)),
+    );
+    if (problem) setError(problem);
+    else show(false);
+  };
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
+    <Dialog open={open} onOpenChange={show}>
+      <DialogTrigger asChild>
         <Button
           variant="ghost"
           size="sm"
@@ -36,14 +49,62 @@ export function AddFurniture({ plan }: { plan: LevelPlan }) {
         >
           <ArmchairIcon /> Möbel
         </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="start">
-        {(Object.keys(FURNITURE_TEMPLATES) as TemplateId[]).map((id) => (
-          <DropdownMenuItem key={id} onSelect={() => add(furnitureFrom(id))}>
-            {FURNITURE_TEMPLATES[id].name}
-          </DropdownMenuItem>
-        ))}
-      </DropdownMenuContent>
-    </DropdownMenu>
+      </DialogTrigger>
+      <DialogContent className="max-h-[85vh] grid-rows-[auto_auto_1fr] sm:max-w-2xl">
+        <DialogHeader>
+          <DialogTitle>Möbel aufstellen</DialogTitle>
+          <DialogDescription>
+            Maße, Aufteilung und Materialien lassen sich danach ändern.
+          </DialogDescription>
+        </DialogHeader>
+        <Input
+          type="search"
+          aria-label="Möbel suchen"
+          placeholder="Zum Beispiel Sofa, Küche oder Lampe"
+          value={text}
+          onChange={(event) => setText(event.target.value)}
+        />
+        <div className="grid min-h-0 content-start gap-4 overflow-y-auto pr-1">
+          {error !== undefined && (
+            <p role="alert" className="text-destructive">
+              {error}
+            </p>
+          )}
+          {groups.length === 0 && (
+            <p className="text-muted-foreground">
+              Kein Möbel passt dazu. Eigene Modelle kommen über die Bibliothek ins Projekt.
+            </p>
+          )}
+          {groups.map(({ label, ids }) => (
+            <section key={label} className="grid gap-2">
+              <h3 className="font-medium">{label}</h3>
+              <ul className="grid grid-cols-[repeat(auto-fill,minmax(10.5rem,1fr))] gap-1.5">
+                {ids.map((id) => {
+                  const { name, size } = FURNITURE_TEMPLATES[id];
+                  return (
+                    <li key={id}>
+                      <Button
+                        variant="outline"
+                        className="h-auto w-full flex-col items-start gap-0 py-1.5 whitespace-normal"
+                        onClick={() => place(id)}
+                      >
+                        <span className="text-left">{name}</span>
+                        <span className="text-xs font-normal text-muted-foreground tabular-nums">
+                          {size
+                            .map((value) => value / 10)
+                            .join(' × ')
+                            .replaceAll('.', ',')}{' '}
+                          cm
+                        </span>
+                      </Button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          ))}
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }

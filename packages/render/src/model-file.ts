@@ -11,7 +11,7 @@ import {
   type Object3D,
 } from 'three';
 import { GLTFExporter } from 'three/examples/jsm/exporters/GLTFExporter.js';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { METRE } from './camera';
 import { SceneModel, type SceneOptions } from './scene-model';
 
@@ -74,7 +74,9 @@ const trianglesOf = (object: Object3D): number => {
  * Liest ein GLB-Modell. Ergebnis ist ein Objekt in Metern, mittig auf dem Boden, samt seinen Maßen
  * in Millimetern als Breite, Tiefe und Höhe.
  */
-export async function readModel(bytes: ArrayBuffer): Promise<{ object: Object3D; size: Point3 }> {
+export async function readModel(
+  bytes: ArrayBuffer,
+): Promise<{ object: Object3D; size: Point3; parts: ModelPart[] }> {
   inspect(bytes);
   const manager = new LoadingManager();
   // Eingebettete Bilder kommen als blob: oder data:. Alles andere wäre ein Zugriff nach außen.
@@ -83,8 +85,11 @@ export async function readModel(bytes: ArrayBuffer): Promise<{ object: Object3D;
     return url;
   });
   let scene: Object3D;
+  let parts: ModelPart[];
   try {
-    ({ scene } = await new GLTFLoader(manager).parseAsync(bytes, ''));
+    const file = await new GLTFLoader(manager).parseAsync(bytes, '');
+    ({ scene } = file);
+    parts = nameParts(file);
   } catch (error) {
     if (error instanceof ModelError) throw error;
     throw new ModelError('damaged');
@@ -108,7 +113,52 @@ export async function readModel(bytes: ArrayBuffer): Promise<{ object: Object3D;
   // Ein Bild oder Teppich kann in einer Richtung keine Ausdehnung haben, ein Körper braucht eine.
   const measured = [size.x, size.z, size.y].map((value) => Math.max(1, value / METRE)) as Point3;
   object.userData.size = measured;
-  return { object, size: measured.map((value) => Math.round(value * 10) / 10) as Point3 };
+  object.userData.parts = parts;
+  return { object, size: measured.map((value) => Math.round(value * 10) / 10) as Point3, parts };
+}
+
+/** Die Teile eines gelesenen Modells, in der Reihenfolge der Datei. */
+export const partsOfModel = (object: Object3D): readonly ModelPart[] =>
+  (object.userData.parts as ModelPart[] | undefined) ?? [];
+
+/** Ein Teil des Modells mit eigenem Material in der Datei, zum Beispiel „Stoff“. */
+export interface ModelPart {
+  name: string;
+  /** Farbe in der Datei. */
+  color: string;
+  /** Ob die Datei dafür ein Bild mitbringt. */
+  image: boolean;
+}
+
+/**
+ * Gibt jedem Material der Datei einen eindeutigen Namen. Er hängt nur an der Datei und gilt darum
+ * auf jedem Gerät gleich. Mehrere Varianten desselben Materials bleiben ein Teil.
+ */
+function nameParts({ scene, parser }: GLTF): ModelPart[] {
+  const listed = (parser.json as { materials?: { name?: unknown }[] }).materials ?? [];
+  const taken = new Set<string>();
+  const names = listed.map(({ name }, index) => {
+    const plain = typeof name === 'string' ? name.trim().slice(0, 80) : '';
+    const wanted = plain === '' || plain === '__proto__' ? `Teil ${index + 1}` : plain;
+    let free = wanted;
+    for (let number = 2; taken.has(free); number += 1) free = `${wanted} (${number})`;
+    taken.add(free);
+    return free;
+  });
+  const found = new Map<string, ModelPart>();
+  scene.traverse((item) => {
+    if (!(item instanceof Mesh)) return;
+    const mesh = item as Mesh;
+    for (const material of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
+      const index = parser.associations.get(material)?.materials;
+      const name = (index === undefined ? undefined : names[index]) ?? 'Ohne Material';
+      material.name = name;
+      const { color, map } = material as MeshStandardMaterial;
+      if (!found.has(name))
+        found.set(name, { name, color: `#${color.getHexString()}`, image: map !== null });
+    }
+  });
+  return [...found.values()];
 }
 
 /** GLB, OBJ und USDZ in Metern mit y nach oben, STL in Millimetern mit z nach oben. */

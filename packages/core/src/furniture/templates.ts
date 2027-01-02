@@ -1,10 +1,14 @@
 import type { Furniture } from './parts';
 
-type Template = Pick<Furniture, 'name' | 'size' | 'parameters' | 'rules'>;
-type Rule = Furniture['rules'][number];
-const mm = (label: string, value: number) => ({ label, value, unit: 'mm' as const });
-const count = (label: string, value: number) => ({ label, value, unit: 'count' as const });
-const rule = (
+export type Template = Pick<Furniture, 'name' | 'size' | 'parameters' | 'rules'>;
+export type Rule = Furniture['rules'][number];
+export const mm = (label: string, value: number | string) => ({
+  label,
+  value,
+  unit: 'mm' as const,
+});
+export const count = (label: string, value: number) => ({ label, value, unit: 'count' as const });
+export const rule = (
   key: string,
   label: string,
   slot: string,
@@ -14,7 +18,7 @@ const rule = (
   edges?: Rule['edges'],
 ): Rule => ({ key, label, slot, count: number, origin, size, ...(edges && { edges }) });
 /** Nur die Vorderkante bekommt einen Anleimer. */
-const FRONT_EDGE = { long: 1, short: 0 };
+export const FRONT_EDGE = { long: 1, short: 0 };
 
 /** Korpus aus Seiten, Zwischenwänden, Böden und Rückwand, für alle Kastenmöbel gleich. */
 const corpus = (depth: string, front: string): Rule[] => [
@@ -85,8 +89,8 @@ const fieldWidth = {
   derived: true,
 };
 
-/** Vorlagen. Ein Möbel übernimmt ihre Regeln als Kopie und bleibt so für immer gleich. */
-export const FURNITURE_TEMPLATES = {
+/** Vorlagen aus der Werkstatt. Alle weiteren stehen in `furnishing.ts`. */
+export const JOINERY = {
   cabinet: {
     name: 'Schrank',
     size: [2895, 580, 2400],
@@ -330,4 +334,3 @@ export const FURNITURE_TEMPLATES = {
     ],
   },
 } satisfies Record<string, Template>;
-export type TemplateId = keyof typeof FURNITURE_TEMPLATES;

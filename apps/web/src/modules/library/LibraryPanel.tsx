@@ -1,6 +1,6 @@
-import { newId } from '@interior-studio/core';
+import { newId, type LevelPlan } from '@interior-studio/core';
 import { FileError } from '@interior-studio/io';
-import { ArmchairIcon, PaintRollerIcon, ImagePlusIcon } from 'lucide-react';
+import { ArmchairIcon, LinkIcon, PaintRollerIcon, ImagePlusIcon } from 'lucide-react';
 import { useState } from 'react';
 import { libraryHref } from '@/app/route';
 import { attempt } from '@/app/texts';
@@ -8,6 +8,7 @@ import { registerFailure } from '@/modules/clients/places';
 import { addToBoard, useActiveBoard } from '@/modules/boards/board-state';
 import { useAddBody } from '@/modules/model/AddBox';
 import { usePlan } from '@/modules/plan/plan-state';
+import type { Selection } from '@/modules/plan/tools';
 import { fileFailure } from '@/modules/projects/files';
 import { useOpenProject } from '@/modules/projects/project-context';
 import { Button } from '@/ui/button';
@@ -19,9 +20,12 @@ import { priceLabel, useProducts } from './ProductList';
 import {
   copyContent,
   definitionOf,
+  elevationOf,
+  lightOf,
   materialOf,
   productFor,
   useProjectPlace,
+  variantColors,
   type ProductRecord,
 } from './project-library';
 
@@ -71,7 +75,7 @@ export function LibraryPanel() {
 }
 
 export function ProductCard({ place, record }: { place: LibraryPlace; record: ProductRecord }) {
-  const { session, document, store, changed, plan } = usePlan();
+  const { session, document, store, changed, plan, selection } = usePlan();
   const board = useActiveBoard();
   const [variantId, setVariantId] = useState<string>();
   const [busy, setBusy] = useState(false);
@@ -79,6 +83,7 @@ export function ProductCard({ place, record }: { place: LibraryPlace; record: Pr
   const { fields } = record;
   const { image, variants } = fields;
   const disabled = busy || !session.editable;
+  const target = plan && targetOf(plan, selection);
 
   const run = async (action: () => Promise<string | undefined>, done: string) => {
     setBusy(true);
@@ -100,6 +105,31 @@ export function ProductCard({ place, record }: { place: LibraryPlace; record: Pr
     if (!file) return;
     await copyContent(store, document.projectId, place.register, file);
     changed();
+  };
+  const assign = () => {
+    const { id, product } = current();
+    const light = lightOf(fields);
+    const added = product && { product };
+    if (target!.light) {
+      const changes = {
+        productId: id,
+        ...(light && {
+          kind: light.kind,
+          lumens: light.lumens,
+          kelvin: light.kelvin,
+          beam: light.beam,
+        }),
+      };
+      session.execute({ type: 'updateLight', id: target!.id, changes, ...added });
+      return;
+    }
+    // Die eigene Form bleibt. Ein Modell zeigt die Farbe der Ausführung nur, wenn es seines ist.
+    const colors =
+      target!.sha256 === undefined || target!.sha256 === fields.model?.sha256
+        ? variantColors(fields, variantId, target!.kind)
+        : {};
+    const changes = { productId: id, ...(light && { light }), ...colors };
+    session.execute({ type: 'updateDefinition', id: target!.id, changes, ...added });
   };
   const addMaterial = () =>
     run(async () => {
@@ -164,10 +194,31 @@ export function ProductCard({ place, record }: { place: LibraryPlace; record: Pr
             prepare={async () => {
               await copy(fields.model);
               const { id, product } = current();
-              return { definition: definitionOf(fields, variantId, id)!, product };
+              return {
+                definition: definitionOf(fields, variantId, id)!,
+                product,
+                elevation: elevationOf(fields, plan.level.height),
+              };
             }}
             run={run}
           />
+        )}
+        {target && (
+          <Button
+            size="xs"
+            variant="outline"
+            disabled={disabled}
+            title={`Gibt „${target.name}“ Nummer und Preis dieses Artikels`}
+            onClick={() =>
+              void run(
+                () => Promise.resolve(attempt(() => assign())),
+                `„${target.name}“ gehört jetzt zu diesem Artikel.`,
+              )
+            }
+          >
+            <LinkIcon />{' '}
+            {target.light ? 'Der gewählten Leuchte zuordnen' : 'Dem gewählten Möbel zuordnen'}
+          </Button>
         )}
         {fields.surface && (
           <Button
@@ -218,10 +269,33 @@ export function ProductCard({ place, record }: { place: LibraryPlace; record: Pr
   );
 }
 
+/** Was gerade ausgewählt ist und einen Artikel bekommen kann. */
+function targetOf(plan: LevelPlan, selection: Selection | undefined) {
+  const [id, second] = selection?.ids ?? [];
+  if (id === undefined || second !== undefined) return undefined;
+  if (selection!.layer === 'lights') {
+    const light = plan.lights.find((item) => item.id === id);
+    return light && { light: true, id, name: light.name, kind: 'other' as const };
+  }
+  const definition = plan.bodies.find(({ placement }) => placement.id === id)?.definition;
+  if (!definition || definition.kind === 'mesh') return undefined;
+  return {
+    light: false,
+    id: definition.id,
+    name: definition.name,
+    kind: definition.kind === 'furniture' ? ('other' as const) : definition.kind,
+    ...(definition.kind === 'model' && { sha256: definition.sha256 }),
+  };
+}
+
 type Add = ReturnType<typeof useAddBody>['add'];
 interface PlaceButtonProps {
   disabled: boolean;
-  prepare: () => Promise<{ definition: Parameters<Add>[0]; product: Parameters<Add>[1] }>;
+  prepare: () => Promise<{
+    definition: Parameters<Add>[0];
+    product: Parameters<Add>[1];
+    elevation: number;
+  }>;
   run: (action: () => Promise<string | undefined>, done: string) => Promise<void>;
 }
 function PlaceButton({ disabled, prepare, run }: PlaceButtonProps) {
@@ -235,8 +309,8 @@ function PlaceButton({ disabled, prepare, run }: PlaceButtonProps) {
       title={blocked}
       onClick={() =>
         void run(async () => {
-          const { definition, product } = await prepare();
-          return attempt(() => add(definition, product));
+          const { definition, product, elevation } = await prepare();
+          return attempt(() => add(definition, product, elevation));
         }, `Aufgestellt in ${plan!.level.name}.`)
       }
     >

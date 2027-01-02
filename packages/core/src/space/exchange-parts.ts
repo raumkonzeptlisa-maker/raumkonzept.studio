@@ -1,5 +1,5 @@
 import type { Material, PlanLayer } from '../document/schema';
-import { colorOf } from './looks';
+import { colorOf, isClear } from './looks';
 import type { Mesh } from './mesh';
 import { placeAt, type LevelPlan } from './plan';
 import { solidMesh, solidsOf, type SolidKind } from './solids';
@@ -44,7 +44,7 @@ export function exchangeParts(
     part.solids.push({
       mesh,
       color: colorOf(solid, body, materials),
-      opacity: kind === 'glass' ? 0.35 : 1,
+      opacity: isClear(solid) ? 0.35 : 1,
     });
   }
   return [...parts.values()];

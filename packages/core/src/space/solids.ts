@@ -1,7 +1,9 @@
-import type { Opening, SectionCut, Wall } from '../document/schema';
+import type { Opening, Point3, SectionCut, Wall } from '../document/schema';
 import { solidPieces } from '../drawing/drawing';
+import type { Part } from '../furniture/parts';
+import { ellipse, shapeOf } from '../furniture/shapes';
 import type { Mesh } from './mesh';
-import { footprintOf, wallPoint, type BodyPlan, type LevelPlan } from './plan';
+import { footprintOf, placeAt, wallPoint, type BodyPlan, type LevelPlan } from './plan';
 import { clip, cross, distance, minus, plus, signedArea, times, unit, type Vec2 } from './vec';
 
 export type SolidKind = 'wall' | 'floor' | 'ceiling' | 'glass' | 'door' | 'body';
@@ -18,6 +20,23 @@ export interface Solid {
   materialId?: string;
   /** Platz am Möbel. Ohne Material folgt daraus eine neutrale Farbe. */
   slot?: string;
+  /** Ein rundes Teil. Umriss und Höhen sind dann sein Quader, die Form liefert `formOf`. */
+  form?: Pick<Part, 'shape' | 'size' | 'radius' | 'origin'> & {
+    transform: BodyPlan['placement']['transform'];
+    body: Point3;
+  };
+}
+
+/** Die runde Form eines Teils im Geschoss, ungeschnitten. */
+export function formOf({ form }: Solid): Mesh | undefined {
+  const mesh = form && shapeOf(form);
+  if (!mesh) return undefined;
+  const place = placeAt(form.transform, form.body);
+  const [x, y, z] = form.origin;
+  return {
+    faces: mesh.faces,
+    points: mesh.points.map((at) => place([at[0] + x, at[1] + y, at[2] + z])),
+  };
 }
 
 const FLOOR = 10;
@@ -155,16 +174,75 @@ function partSolids(body: BodyPlan): Solid[] {
   if (definition.kind === 'box' || definition.kind === 'mesh')
     return [{ ...whole, ...surface(definition.materialId) }];
   if (definition.kind !== 'furniture' || !parts) return [whole];
-  return parts.map(({ slot, origin, size }) => {
+  const { transform } = placement;
+  const area = (origin: Point3, size: Point3) =>
+    footprintOf(transform, definition.size, { origin, size });
+  return parts.map(({ slot, origin, size, shape, radius, hole }) => {
     const bottom = whole.bottom + origin[2];
     return {
       ...whole,
-      polygon: footprintOf(placement.transform, definition.size, { origin, size }),
+      polygon: area(origin, size),
+      ...(hole && {
+        holes: [
+          area(
+            [origin[0] + hole.origin[0], origin[1] + hole.origin[1], 0],
+            [hole.size[0], hole.size[1], 0],
+          ),
+        ],
+      }),
       bottom,
       top: bottom + size[2],
       slot,
       ...surface(definition.materials?.[slot]),
+      ...(shape && {
+        form: {
+          shape,
+          size,
+          origin,
+          transform,
+          body: definition.size,
+          ...(radius !== undefined && { radius }),
+        },
+      }),
     };
+  });
+}
+
+/** Konvexe Stücke eines Möbels. Um einen Ausschnitt herum sind es vier Streifen. */
+function solidPartsOf(body: BodyPlan): Solid[] {
+  const { placement, definition, parts } = body;
+  const whole = wholeBody(body);
+  if (!parts) return [whole];
+  const place = placeAt(placement.transform, definition.size);
+  return parts.flatMap(({ origin, size, shape, hole }): Solid[] => {
+    const bottom = whole.bottom + origin[2];
+    const at = (outline: Vec2[]): Solid => ({
+      ...whole,
+      polygon: outline.map(([x, y]): Vec2 => {
+        const [px, py] = place([origin[0] + x, origin[1] + y, 0]);
+        return [px, py];
+      }),
+      bottom,
+      top: bottom + size[2],
+    });
+    const [width, depth] = size;
+    if (shape === 'cylinder') return [at(ellipse(width, depth))];
+    const strip = (x0: number, y0: number, x1: number, y1: number) =>
+      at([
+        [x0, y0],
+        [x1, y0],
+        [x1, y1],
+        [x0, y1],
+      ]);
+    if (!hole) return [strip(0, 0, width, depth)];
+    const [x, y] = hole.origin;
+    const [right, rear] = [x + hole.size[0], y + hole.size[1]];
+    return [
+      strip(0, 0, width, y),
+      strip(0, rear, width, depth),
+      strip(0, y, x, rear),
+      strip(right, y, width, rear),
+    ];
   });
 }
 
@@ -187,7 +265,10 @@ function cutSolid(solid: Solid, { axis, at, keep }: SectionCut): Solid[] {
 }
 
 /** Derselbe Körper als geschlossenes Netz aus ebenen Flächen. */
-export function solidMesh({ polygon, holes = [], bottom, top }: Solid): Mesh {
+export function solidMesh(solid: Solid): Mesh {
+  const form = formOf(solid);
+  if (form) return form;
+  const { polygon, holes = [], bottom, top } = solid;
   // Außen gegen den Uhrzeigersinn, Löcher andersherum.
   const turned = (ring: Vec2[], sign: number) => {
     const clean = ring.filter((point, i) => distance(point, ring.at(i - 1)!) > 0.01);
@@ -224,24 +305,43 @@ export interface Collision {
   other: string;
 }
 
+/** Auf einem Teppich darf etwas stehen. */
+const isFlat = ({ solid: { bottom, top } }: Bounded): boolean => bottom < 1 && top <= 30;
+
 /** Erst ab dieser Tiefe gilt eine Berührung als Überschneidung. */
 const TOLERANCE = 0.5;
 
-/** Körper, die ineinander oder in einer Wand stehen. Berühren ist erlaubt. */
-export function collisionsOf(plan: LevelPlan): Collision[] {
+/**
+ * Körper, die ineinander oder in einer Wand stehen. Berühren ist erlaubt. Bei Möbeln zählen ihre
+ * Teile: Ein Stuhl passt unter den Tisch und eine Spüle in den Ausschnitt. `whole` prüft dagegen
+ * ganze Quader, etwa bei der Suche nach einem freien Platz.
+ */
+export function collisionsOf(plan: LevelPlan, { whole = false } = {}): Collision[] {
   const bodies = plan.bodies.map(wholeBody).map(withBounds);
+  const refined = new Map<Bounded, Bounded[]>();
+  const partsAt = (index: number): Bounded[] => {
+    const own = bodies[index]!;
+    const known = refined.get(own) ?? solidPartsOf(plan.bodies[index]!).map(withBounds);
+    refined.set(own, known);
+    return known;
+  };
   const fixed = wallSolids(plan)
     .filter(({ id }) => id !== undefined)
     .map(withBounds);
   const result: Collision[] = [];
-  const check = (body: Bounded, other: Bounded) => {
+  const check = (body: Bounded, other: Bounded, pieces: () => [Bounded[], Bounded[]]) => {
     const [id, otherId] = [body.solid.id!, other.solid.id!];
     if (result.some((known) => known.id === id && known.other === otherId)) return;
-    if (overlap(body, other)) result.push({ id, other: otherId });
+    if (other.solid.kind === 'body' && (isFlat(body) || isFlat(other))) return;
+    if (!overlap(body, other)) return;
+    const [own, others] = whole ? [[body], [other]] : pieces();
+    if (own.some((one) => others.some((two) => overlap(one, two))))
+      result.push({ id, other: otherId });
   };
   bodies.forEach((body, i) => {
-    for (const other of fixed) check(body, other);
-    for (const other of bodies.slice(i + 1)) check(body, other);
+    for (const other of fixed) check(body, other, () => [partsAt(i), [other]]);
+    for (let j = i + 1; j < bodies.length; j += 1)
+      check(body, bodies[j]!, () => [partsAt(i), partsAt(j)]);
   });
   return result;
 }
@@ -286,6 +386,60 @@ function overlap(a: Bounded, b: Bounded): boolean {
   return (
     !separated(a.solid.polygon, b.solid.polygon) && !separated(b.solid.polygon, a.solid.polygon)
   );
+}
+
+/** Ab diesem Höhenunterschied stehen Möbel nicht mehr nebeneinander, sondern übereinander. */
+const SAME_ROW = 1;
+
+/**
+ * Rückt einen Körper lückenlos neben einen anderen mit derselben Drehung oder mittig in dessen
+ * Ausschnitt. Steht er nicht an einer Wand, schließt er auch vorn bündig ab.
+ */
+export function besideBody(
+  plan: LevelPlan,
+  id: string,
+  point: Vec2,
+  rotation: number,
+  reach: number,
+  atWall = false,
+): Vec2 | undefined {
+  const own = plan.bodies.find(({ placement }) => placement.id === id);
+  if (!own) return undefined;
+  const [width, depth, height] = own.definition.size;
+  const low = own.placement.transform.position[2];
+  let best: { point: Vec2; away: number } | undefined;
+  const offer = (candidate: Vec2) => {
+    const away = distance(candidate, point);
+    if (away <= reach && away < (best?.away ?? Infinity)) best = { point: candidate, away };
+  };
+  for (const { placement, definition, parts } of plan.bodies) {
+    const { transform } = placement;
+    if (placement.id === id) continue;
+    const place = placeAt(transform, definition.size);
+    const at = (x: number, y: number): Vec2 => {
+      const [px, py] = place([x, y, 0]);
+      return [px, py];
+    };
+    const turned = Math.abs(((transform.rotation - rotation) % 360) + 540) % 360;
+    if (Math.abs(turned - 180) > 0.01) continue;
+    for (const { origin, hole } of parts ?? [])
+      if (hole && hole.size[0] < width + 200 && hole.size[1] < depth + 200)
+        offer(
+          at(
+            origin[0] + hole.origin[0] + hole.size[0] / 2,
+            origin[1] + hole.origin[1] + hole.size[1] / 2,
+          ),
+        );
+    const bottom = transform.position[2];
+    const shared = Math.min(bottom + definition.size[2], low + height) - Math.max(bottom, low);
+    if (shared < SAME_ROW) continue;
+    for (const x of [-width / 2, definition.size[0] + width / 2]) {
+      // An der Wand bestimmt sie die Tiefe, sonst liegen die Vorderseiten in einer Flucht.
+      const y = atWall ? definition.size[1] - depth / 2 : depth / 2;
+      offer(at(x, y));
+    }
+  }
+  return best?.point;
 }
 
 /**

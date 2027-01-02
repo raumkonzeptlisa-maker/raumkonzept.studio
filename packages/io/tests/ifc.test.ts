@@ -2,11 +2,13 @@ import {
   buildingCommand,
   createDocument,
   execute,
+  FURNITURE_TEMPLATES,
   newId,
   planOfLevel,
   startHistory,
   wallsAroundRoom,
   type Command,
+  type DefinitionData,
   type ProjectDocument,
 } from '@interior-studio/core';
 import { describe, expect, it } from 'vitest';
@@ -191,6 +193,41 @@ describe('IFC', () => {
       Object.values(document.entities.levels).find(({ elevation }) => elevation === 0)!.id,
     )!;
     expect(at(copy)).toEqual(at(original));
+  });
+
+  it('schreibt runde Möbel als Flächen und Ausschnitte als Löcher', async () => {
+    const { document, level } = house();
+    const place = (id: 'sofa' | 'worktopCutout'): Command => ({
+      type: 'addBody',
+      id: newId(),
+      definitionId: newId(),
+      definition: {
+        ...structuredClone(FURNITURE_TEMPLATES[id]),
+        kind: 'furniture',
+      } as DefinitionData,
+      levelId: level,
+      position: [2000, 1500, 0],
+      rotation: 0,
+    });
+    const write = (...commands: Command[]) =>
+      writeIfc(
+        commands.reduce((all, command) => execute(all, command, AT), startHistory(document))
+          .document,
+        { at: AT, names: NAMES },
+      ).content;
+    const count = (content: string, name: string) => content.split(`=${name}(`).length - 1;
+    const plain = write();
+    const round = write(place('sofa'));
+    expect(count(round, 'IFCCARTESIANPOINTLIST3D')).toBeGreaterThan(
+      count(plain, 'IFCCARTESIANPOINTLIST3D') + 9,
+    );
+    expect(count(round, 'IFCEXTRUDEDAREASOLID')).toBe(count(plain, 'IFCEXTRUDEDAREASOLID'));
+    const cut = write(place('worktopCutout'));
+    expect(count(cut, 'IFCARBITRARYPROFILEDEFWITHVOIDS')).toBe(
+      count(plain, 'IFCARBITRARYPROFILEDEFWITHVOIDS') + 1,
+    );
+    const { levels } = await readIfc(encode(round));
+    expect(levels[0]!.rest!.count).toBeGreaterThan(1);
   });
 
   it('weist fremde und beschädigte Dateien ab', async () => {

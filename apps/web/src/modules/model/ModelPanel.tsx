@@ -1,10 +1,5 @@
 import { safeFileName, writeIfc, writeStep } from '@interior-studio/io';
-import {
-  readModel,
-  writeModel,
-  type Direction,
-  type ModelFormat,
-} from '@interior-studio/render/model';
+import { writeModel, type Direction, type ModelFormat } from '@interior-studio/render/model';
 import type { MeshSetup } from '@interior-studio/render/mesh-file';
 import {
   exchangeParts,
@@ -26,7 +21,6 @@ import { LengthInput } from '@/modules/plan/LengthInput';
 import { setPlan, usePlan } from '@/modules/plan/plan-state';
 import { commitDrafts } from '@/modules/projects/drafts';
 import { projectOf } from '@/modules/projects/project-context';
-import { readSolids } from '@/platform/exchange';
 import { saveFile } from '@/platform/files';
 import { Button } from '@/ui/button';
 import {
@@ -40,7 +34,9 @@ import { AddBox, useAddBody } from './AddBox';
 import { AddFurniture } from './AddFurniture';
 import { defaultCamera, ModelCanvas, walkingCamera } from './ModelCanvas';
 import { MeshImportDialog, type OpenedMesh } from './MeshImportDialog';
+import { MODEL_ACCEPT } from './model-accept';
 import { modelFailure } from './model-errors';
+import { acceptOpened, openModelFiles, type ReadyModel } from './model-source';
 import { loadImages, loadModels, useImages, useModels } from './use-models';
 
 const DIRECTIONS: Record<Direction, string> = {
@@ -51,10 +47,6 @@ const DIRECTIONS: Record<Direction, string> = {
   left: 'Von links',
   right: 'Von rechts',
 };
-/** Alles, was sich als Modell aufstellen lässt. Bilder und `.mtl` gehören zu einem Modell dazu. */
-const ACCEPTED =
-  '.glb,.gltf,.obj,.mtl,.stl,.fbx,.dae,.3ds,.step,.stp,.bin,.png,.jpg,.jpeg,.webp,.bmp,.tga';
-const isStep = (name: string) => /\.(step|stp)$/i.test(name);
 const IFC_NAMES = {
   wall: 'Wand',
   door: 'Tür',
@@ -106,8 +98,6 @@ export function ModelPanel() {
   return <Model plan={plan} />;
 }
 
-const baseOf = (name: string) => name.replace(/\.[^.]+$/, '');
-
 function Model({ plan }: { plan: LevelPlan }) {
   const { session, document, levels, walking, cut, selection, store, changed } = usePlan();
   const { models, missing } = useModels(plan);
@@ -132,38 +122,20 @@ function Model({ plan }: { plan: LevelPlan }) {
       setBusy(false);
     }
   };
-  /** Erst prüfen, dann aufnehmen: Ein unbrauchbares Modell landet nicht im Projekt. */
-  const place = async (title: string, content: Blob) => {
-    const { size } = await readModel(await content.arrayBuffer());
-    const { sha256 } = await store.files.add(document.projectId, `${title}.glb`, content);
+  const place = async ({ name, content, size }: ReadyModel) => {
+    const { sha256 } = await store.files.add(document.projectId, `${name}.glb`, content);
     changed();
-    add({ kind: 'model', name: title, size, sha256 });
+    add({ kind: 'model', name, size, sha256 });
   };
   const addModel = (files: File[]) =>
     void perform(async () => {
-      const glb = files.find(({ name }) => /\.glb$/i.test(name));
-      if (glb) return place(baseOf(glb.name), glb);
-      // Die Leser für andere Programme sind groß und laden erst, wenn jemand sie braucht.
-      const { meshFormatOf, openMeshFile, rawMeshesToGlb } =
-        await import('@interior-studio/render/mesh-file');
-      const step = files.find(({ name }) => isStep(name));
-      if (step) {
-        const content = await rawMeshesToGlb(await readSolids(step));
-        return place(baseOf(step.name), new Blob([content]));
-      }
-      if (!files.some(({ name }) => meshFormatOf(name))) {
-        setError(
-          'Darin ist kein Modell. Möglich sind GLB, GLTF, OBJ, STL, FBX, DAE, 3DS und STEP.',
-        );
-        return;
-      }
-      const file = await openMeshFile(files);
-      setOpened({ name: files.find(({ name }) => meshFormatOf(name))!.name, file });
+      const source = await openModelFiles(files);
+      if ('opened' in source) setOpened(source.opened);
+      else await place(source.ready);
     });
-  const acceptMesh = ({ name, file }: OpenedMesh, setup: MeshSetup) =>
+  const acceptMesh = (mesh: OpenedMesh, setup: MeshSetup) =>
     void perform(async () => {
-      const { meshFileToGlb } = await import('@interior-studio/render/mesh-file');
-      await place(baseOf(name), new Blob([await meshFileToGlb(file, setup)]));
+      await place(await acceptOpened(mesh, setup));
       setOpened(undefined);
     });
   const contentOf = async (format: Format): Promise<BlobPart> => {
@@ -280,7 +252,7 @@ function Model({ plan }: { plan: LevelPlan }) {
         <input
           ref={input}
           type="file"
-          accept={ACCEPTED}
+          accept={MODEL_ACCEPT}
           multiple
           hidden
           data-testid="model-file"
@@ -349,6 +321,7 @@ function Model({ plan }: { plan: LevelPlan }) {
         opened={opened}
         busy={busy}
         error={error}
+        submitLabel="Aufstellen"
         onClose={() => setOpened(undefined)}
         onAccept={acceptMesh}
       />

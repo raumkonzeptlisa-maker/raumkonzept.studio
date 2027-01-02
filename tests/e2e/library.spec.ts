@@ -63,6 +63,43 @@ test('Sofa anlegen, aufstellen, kalkulieren und anbieten', async ({ page }) => {
   await checkAccessibility(page);
 });
 
+test('Artikel nimmt ein OBJ an, fragt nach der Einheit und lässt sich aufstellen', async ({
+  page,
+}) => {
+  await page.goto('/#/bibliothek/geraet/neu');
+  await enter(page.getByLabel('Name', { exact: true }), 'Keil');
+  const choose = (name: string, content: string) =>
+    page
+      .getByTestId('product-model')
+      .setInputFiles({ name, mimeType: '', buffer: Buffer.from(content) });
+  await choose('Stuhl.skp', 'abc');
+  await expect(page.getByText('Darin ist kein Modell.')).toBeVisible();
+  await choose(
+    'Keil.obj',
+    'v 0 0 0\nv 1 0 0\nv 0 2 0\nv 0 0 0.5\nf 1 3 2\nf 1 2 4\nf 1 4 3\nf 2 3 4\n',
+  );
+  await page.getByLabel('Eine Einheit ist ein').selectOption({ label: 'Meter' });
+  await page.getByLabel('Oben ist').selectOption('z');
+  await checkAccessibility(page);
+  await button(page, 'Übernehmen').click();
+  await expect(page.getByText('Keil.glb')).toBeVisible();
+  await expect(page.getByLabel('Breite', { exact: true })).toHaveValue('1000');
+  await expect(page.getByLabel('Tiefe', { exact: true })).toHaveValue('2000');
+  await enter(page.getByLabel('Herkunft und Nutzungsrecht'), 'Eigenes Modell');
+  await button(page, 'Artikel anlegen').click();
+  await expect(page.getByRole('heading', { name: 'Keil' })).toBeVisible();
+
+  await createProject(page, 'Keilraum');
+  await page.getByRole('link', { name: 'Grundriss', exact: true }).click();
+  await button(page, 'Erdgeschoss anlegen').click();
+  await page.getByRole('link', { name: 'Modell', exact: true }).click();
+  await page.getByRole('tab', { name: 'Bibliothek' }).click();
+  await page.getByTestId('product-card').getByRole('button', { name: 'Aufstellen' }).click();
+  await page.getByRole('tab', { name: 'Eigenschaften' }).click();
+  await expect(page.getByTestId('selection').getByLabel('Tiefe')).toHaveValue('2000');
+  await saved(page);
+});
+
 test('Preisliste importieren, falsche Zeilen werden genannt', async ({ page }) => {
   await page.goto('/#/bibliothek/geraet/import');
   await page.getByTestId('import-file').setInputFiles({
