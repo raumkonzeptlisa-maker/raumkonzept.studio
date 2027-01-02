@@ -93,6 +93,24 @@ describe('STEP', () => {
     expect(boundsOfMeshes(meshes).max[0]).toBeCloseTo(4240, 1);
   });
 
+  it('liest jede Fläche genau einmal', async () => {
+    const document = occt.createXCAFDocument();
+    document.addShape(occt.makeBox(400, 200, 300), { name: 'Klotz' });
+    document.addShape(occt.makeCylinder(50, 300), { name: 'Rolle' });
+    const text = document.exportSTEP();
+    document.close();
+    const [block, roll, ...rest] = await readStep(encode(text));
+    expect(rest).toHaveLength(0);
+    expect(block!.indices).toHaveLength(36);
+    for (const { positions, indices } of [block!, roll!]) {
+      expect(Math.max(...indices)).toBe(positions.length / 3 - 1);
+      const corners = Array.from({ length: indices.length / 3 }, (_, i) =>
+        [...indices.subarray(i * 3, i * 3 + 3)].sort((a, b) => a - b).join(),
+      );
+      expect(new Set(corners).size).toBe(corners.length);
+    }
+  });
+
   it('setzt mehrfach verwendete Bauteile an ihre Stellen', async () => {
     const document = occt.createXCAFDocument();
     const box = occt.makeBox(100, 50, 20);

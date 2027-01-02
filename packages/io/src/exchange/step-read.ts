@@ -115,8 +115,9 @@ function coloredParts(
     const key = color?.join() ?? '';
     const entry = groups.get(key) ?? { color, indices: [] };
     groups.set(key, entry);
-    const first = faceGroups![group * 3]! * 3;
-    const count = faceGroups![group * 3 + 1]! * 3;
+    // Anfang und Länge zählen Einträge in `indices`, nicht Dreiecke.
+    const first = faceGroups![group * 3]!;
+    const count = faceGroups![group * 3 + 1]!;
     for (let i = first; i < first + count; i += 1) entry.indices.push(indices[i]!);
   }
   return [...groups.values()]
