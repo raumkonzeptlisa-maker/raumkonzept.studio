@@ -88,6 +88,14 @@ export function replaceRoute(href: string): void {
   window.location.replace(href);
 }
 
+/**
+ * Wechselt nach einer Wartezeit die Seite, zum Beispiel nach dem Speichern. Ist inzwischen jemand
+ * selbst weitergegangen, bleibt es dabei.
+ */
+export function replaceRouteFrom(from: string, href: string): void {
+  if (window.location.hash === from) replaceRoute(href);
+}
+
 export function openProject(id: string): void {
   window.location.hash = projectHref(id);
 }

@@ -6,7 +6,7 @@ import { useAccount } from '@/app/account';
 import { Header } from '@/app/Header';
 import { MainNav } from '@/app/MainNav';
 import { PRODUCT_NAME } from '@/app/product';
-import { clientHref, clientsHref, replaceRoute, SIGN_IN_HREF } from '@/app/route';
+import { clientHref, clientsHref, replaceRouteFrom, SIGN_IN_HREF } from '@/app/route';
 import { DEVICE } from '@/app/studios';
 import { API_ERRORS } from '@/app/texts';
 import { Button } from '@/ui/button';
@@ -83,7 +83,7 @@ export function ClientsPage({ store, place: placeId = DEVICE, client }: Props) {
               const id = newId();
               await place.register.create(id, fields);
               await refresh();
-              replaceRoute(clientHref(place.id, id));
+              replaceRouteFrom(clientHref(place.id, NEW), clientHref(place.id, id));
             }}
             extra={
               <Button asChild variant="ghost">
@@ -106,7 +106,7 @@ export function ClientsPage({ store, place: placeId = DEVICE, client }: Props) {
         refresh={refreshAll}
         onDeleted={(text) => {
           setNotice(text);
-          replaceRoute(clientsHref(place.id));
+          replaceRouteFrom(clientHref(place.id, selected.id), clientsHref(place.id));
         }}
       />
     );

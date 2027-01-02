@@ -10,7 +10,7 @@ import {
 import { ChevronLeftIcon } from 'lucide-react';
 import { useCallback, useRef, useState } from 'react';
 import { formatDateTime } from '@/app/format';
-import { libraryHref, replaceRoute } from '@/app/route';
+import { libraryHref, replaceRouteFrom } from '@/app/route';
 import { API_ERRORS } from '@/app/texts';
 import { useLoaded } from '@/app/use-loaded';
 import { isConflict, registerFailure } from '@/modules/clients/places';
@@ -102,7 +102,8 @@ export function ProductPage({ place, id }: { place: LibraryPlace; id: string | u
     }
     reached.current = undefined;
     setEdited(false);
-    if (id === undefined) return replaceRoute(libraryHref(place.id, target));
+    if (id === undefined)
+      return replaceRouteFrom(libraryHref(place.id, 'neu'), libraryHref(place.id, target));
     await refresh();
     setNotice({
       kind: 'info',
@@ -211,7 +212,7 @@ export function ProductPage({ place, id }: { place: LibraryPlace; id: string | u
                 void run(async () => {
                   if (!product) return;
                   await register.remove('product', product.id, product.version);
-                  replaceRoute(libraryHref(place.id));
+                  replaceRouteFrom(libraryHref(place.id, product.id), libraryHref(place.id));
                 })
               }
             >

@@ -13,7 +13,7 @@ import { refreshAccount } from '@/app/account';
 import { api } from '@/app/api';
 import { formatDateTime } from '@/app/format';
 import { createQueue } from '@/app/queue';
-import { ACCOUNT_HREF, replaceRoute } from '@/app/route';
+import { ACCOUNT_HREF, orgHref, replaceRouteFrom } from '@/app/route';
 import { messageOf, ROLE_LABELS } from '@/app/texts';
 import {
   AlertDialog,
@@ -254,7 +254,7 @@ export function OrgPage({ me, org }: { me: Me; org: Membership }) {
             action={async (values) => {
               await api.remove(`orgs/${orgId}`, values);
               await refreshAccount();
-              replaceRoute(ACCOUNT_HREF);
+              replaceRouteFrom(orgHref(orgId), ACCOUNT_HREF);
             }}
           >
             <TextField
