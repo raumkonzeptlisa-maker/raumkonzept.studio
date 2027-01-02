@@ -163,6 +163,7 @@ test('der Export nimmt alles mit, ohne Kundendaten bleibt alles draußen', async
 
   await page.getByTestId('import-file').setInputFiles(full);
   await page.getByRole('link', { name: 'Praxis', exact: true }).click();
+  await tab(page, 'Aufgaben').click();
   await expect(page.getByRole('list', { name: 'Aufgaben' })).toContainText('Geheimer Anruf');
   await tab(page, 'Dateien').click();
   await expect(page.getByTestId('files')).toContainText('Angebot.txt');
