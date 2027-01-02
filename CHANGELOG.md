@@ -2,6 +2,13 @@
 
 Die neueste Phase steht oben. Gründe und Einzelheiten stehen in den [Entscheidungsnotizen](docs/adr/).
 
+## Phase 12: Möbelsuche
+
+- „Möbel suchen“ zeigt freie 3D-Modelle von Poly Haven, auf Deutsch, mit Kategorien und Höchstmaßen. Vorher fragt die App einmal um Zustimmung.
+- Ein Fund wird ein eigener Artikel mit Modell, Bild, Maßen, Herkunft und Lizenz. Im Modell steht er gleich im Raum.
+- Modelle behalten Bilder für Glanz, Metall und feine Struktur.
+- Die Inhaltssperre erlaubt dafür genau drei fremde Adressen.
+
 ## Phase 11: Möbel und Stoffe
 
 - Teile eines 3D-Modells bekommen ein eigenes Material, in Modell, gerechnetem Bild und ausgegebenen Dateien. Der Ursprung lässt sich wiederherstellen.

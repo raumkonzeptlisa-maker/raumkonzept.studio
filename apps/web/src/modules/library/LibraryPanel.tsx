@@ -6,6 +6,7 @@ import { libraryHref } from '@/app/route';
 import { attempt } from '@/app/texts';
 import { registerFailure } from '@/modules/clients/places';
 import { addToBoard, useActiveBoard } from '@/modules/boards/board-state';
+import { CatalogDialog } from '@/modules/catalog/CatalogDialog';
 import { useAddBody } from '@/modules/model/AddBox';
 import { usePlan } from '@/modules/plan/plan-state';
 import type { Selection } from '@/modules/plan/tools';
@@ -32,6 +33,7 @@ import {
 /** Sucht in der Bibliothek und holt Artikel in das Projekt. */
 export function LibraryPanel() {
   const { studio } = useOpenProject();
+  const { session, plan } = usePlan();
   const place = useProjectPlace();
   const [text, setText] = useState('');
   const { data, failure, showMore } = useProducts(place, { text, category: '', archived: false });
@@ -52,6 +54,12 @@ export function LibraryPanel() {
         value={text}
         onChange={(event) => setText(event.target.value)}
       />
+      {place.can('product', 'edit') &&
+        (plan && session.editable ? (
+          <PlacingSearch place={place} plan={plan} />
+        ) : (
+          <CatalogDialog place={place} />
+        ))}
       {data?.total === 0 && (
         <p className="text-muted-foreground">
           {text.trim() === '' ? 'Die Bibliothek ist noch leer.' : 'Kein Artikel passt dazu.'}{' '}
@@ -74,9 +82,46 @@ export function LibraryPanel() {
   );
 }
 
+/** Die Möbelsuche stellt einen Fund gleich auf, sofern die Ebene es zulässt. */
+function PlacingSearch({ place, plan }: { place: LibraryPlace; plan: LevelPlan }) {
+  const { add, blocked } = useAddBody(plan);
+  const prepare = usePreparedBody(place);
+  return (
+    <CatalogDialog
+      place={place}
+      onTaken={async (record) => {
+        if (blocked) return `In die Bibliothek übernommen, aber nicht aufgestellt. ${blocked}`;
+        const { definition, product, elevation } = await prepare(record, undefined, plan);
+        return attempt(() => add(definition, product, elevation));
+      }}
+    />
+  );
+}
+
+/** Kopiert das Modell eines Artikels in das Projekt und liefert, was zum Aufstellen nötig ist. */
+function usePreparedBody(place: LibraryPlace) {
+  const { session, document, store, changed } = usePlan();
+  return async (record: ProductRecord, variantId: string | undefined, plan: LevelPlan) => {
+    const { fields } = record;
+    if (fields.model) {
+      await copyContent(store, document.projectId, place.register, fields.model);
+      changed();
+    }
+    // Beim Kopieren kann sich das Projekt geändert haben, darum der neueste Stand.
+    const now = session.getState().history.document;
+    const { id, product } = productFor(now, record, variantId, place.orgId);
+    return {
+      definition: definitionOf(fields, variantId, id)!,
+      product,
+      elevation: elevationOf(fields, plan.level.height),
+    };
+  };
+}
+
 export function ProductCard({ place, record }: { place: LibraryPlace; record: ProductRecord }) {
   const { session, document, store, changed, plan, selection } = usePlan();
   const board = useActiveBoard();
+  const prepare = usePreparedBody(place);
   const [variantId, setVariantId] = useState<string>();
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<{ error: boolean; text: string }>();
@@ -191,15 +236,7 @@ export function ProductCard({ place, record }: { place: LibraryPlace; record: Pr
         {plan && fields.size && (
           <PlaceButton
             disabled={disabled}
-            prepare={async () => {
-              await copy(fields.model);
-              const { id, product } = current();
-              return {
-                definition: definitionOf(fields, variantId, id)!,
-                product,
-                elevation: elevationOf(fields, plan.level.height),
-              };
-            }}
+            prepare={() => prepare(record, variantId, plan)}
             run={run}
           />
         )}

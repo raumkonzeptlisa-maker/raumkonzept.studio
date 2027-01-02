@@ -1,9 +1,7 @@
-import type { ProductFields } from '@interior-studio/core';
 import { Field } from '@/ui/field';
 import { NativeSelect, NativeSelectOption } from '@/ui/native-select';
 import { DecimalField } from './DecimalField';
-
-type ProductLight = NonNullable<ProductFields['light']>;
+import { proposedLight, type ProductLight } from './light-proposal';
 
 interface Props {
   light: ProductLight | null;
@@ -41,20 +39,7 @@ export function LightSection({ light, height, error, readOnly, onChange }: Props
           type="checkbox"
           checked={light !== null}
           disabled={readOnly}
-          onChange={(event) =>
-            onChange(
-              event.target.checked
-                ? {
-                    kind: 'lamp',
-                    lumens: 800,
-                    kelvin: 2700,
-                    beam: 60,
-                    height: Math.round((height ?? 0) * 0.85),
-                    mount: 'floor',
-                  }
-                : null,
-            )
-          }
+          onChange={(event) => onChange(event.target.checked ? proposedLight(height) : null)}
         />
         Ist eine Leuchte
       </label>

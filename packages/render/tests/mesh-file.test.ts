@@ -100,6 +100,23 @@ describe('Modelle aus anderen Programmen', () => {
     expect(sizeOf(opened, { unit: 10, up: 'y' })).toEqual([100, 300, 200]);
   });
 
+  it('dreht ein Modell um die Hochachse, damit vorn auch vorn ist', async () => {
+    // Die Spitze zeigt in der Datei nach +X. Vorn ist in der GLB-Datei +Z.
+    const tip = 'v 0 0 0\nv 0 1 0\nv 0 0 1\nv 3 0 0\nf 1 2 3\nf 1 4 2\nf 1 3 4\nf 2 4 3\n';
+    const opened = await openMeshFile([file('a.obj', tip)]);
+    const glb = await meshFileToGlb(opened, { unit: 1000, up: 'y', turn: -90 });
+    expect((await readModel(glb.buffer)).size.map(Math.round)).toEqual([1000, 3000, 1000]);
+    const length = new DataView(glb.buffer).getUint32(12, true);
+    const json = JSON.parse(new TextDecoder().decode(glb.subarray(20, 20 + length))) as {
+      meshes: { primitives: { attributes: { POSITION: number } }[] }[];
+      accessors: { min: number[]; max: number[] }[];
+    };
+    const { min, max } = json.accessors[json.meshes[0]!.primitives[0]!.attributes.POSITION]!;
+    // Andersherum gedreht läge die Spitze bei -3.
+    expect(min[2]).toBeCloseTo(0);
+    expect(max[2]).toBeCloseTo(3);
+  });
+
   it('nennt fehlende Bilder, statt sie aus dem Netz zu laden', async () => {
     const withLibrary = obj([1, 1, 1], 'mtllib a.mtl\nusemtl Holz\n');
     const opened = await openMeshFile([

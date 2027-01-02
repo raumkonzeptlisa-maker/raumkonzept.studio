@@ -21,10 +21,21 @@ Eigene Prüfung des Codes am 02.01.2027. **Eine Prüfung durch Außenstehende ha
 - **Seite:** kein eingefügtes HTML, kein ausgeführter Text. Formeln rechnet ein eigener Leser.
 - **Bibliotheken:** `pnpm audit --prod` ohne Fund am 02.01.2027. Vier mittlere Funde betreffen nur Werkzeuge zum Entwickeln (ESLint, Drizzle Kit).
 
+## Bewusst gelockert
+
+**Die Möbelsuche darf drei fremde Adressen erreichen** (Phase 12): `api.polyhaven.com`, `cdn.polyhaven.com` und `dl.polyhaven.org`. Vorher war jede fremde Adresse gesperrt.
+
+| Gefahr                                                          | Gegenmittel                                                                                                                                |
+| --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| Poly Haven erfährt Internetadresse und geladene Modelle         | Keine Verbindung vor der Zustimmung, sie lässt sich zurücknehmen. Suchtext, Projekte und Kundendaten gehen nicht hinaus                    |
+| Jemand schiebt über diese Adressen schädliche Inhalte ein       | Skripte von dort bleiben verboten. Angenommen werden nur Liste, Modell und Bild in erwarteter Form und Größe, danach prüft der Modellleser |
+| Eine eingeschleuste Zeile schickt Daten an eine dieser Adressen | Restrisiko. Die Adressen gehören nur Poly Haven, lesen könnte solche Daten also nur der Betreiber                                          |
+| Die Sperre öffnet sich unbemerkt weiter                         | Ein Modultest vergleicht die Regeln mit den drei Adressen, der Selbsttest der Desktop-App im Programmfenster                               |
+
 ## Offen
 
 - Prüfung durch Außenstehende, mit Angriffsversuchen auf einen laufenden Server.
 - Bekannte Schwächen der Rust-Pakete: Das Werkzeug `cargo audit` ist nicht installiert.
 - Kopfzeilen und Grenzen, die erst der Webserver setzt, siehe [Veröffentlichung](veroeffentlichung.md).
 - Auf dem Gerät liegen Projekte unverschlüsselt. Schutz bieten das Benutzerkonto und die Festplattenverschlüsselung des Systems.
-- Datenschutz: Verzeichnis der Verarbeitungen, Verträge mit Hoster und E-Mail-Dienst und die Datenschutzerklärung fehlen.
+- Datenschutz: Verzeichnis der Verarbeitungen, Verträge mit Hoster und E-Mail-Dienst und die Datenschutzerklärung fehlen. In die Erklärung gehört auch die Verbindung zu Poly Haven.

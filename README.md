@@ -1,7 +1,7 @@
 # INTERIOR STUDIO
 
 Professionelle Interior-Design- und 3D-Planungssoftware (Web zuerst, Desktop später).
-Stand: **Phase 11** (Möbel und Stoffe). Die Veröffentlichung ist vorbereitet, noch ohne Signatur, Updates und Server. Projekte mit Kunde, Geschossen, Räumen, Aufgaben, Terminen und Dateien lassen sich anlegen, bearbeiten, lokal speichern, als `.istudio`-Datei austauschen und in ein Studio legen. Ein Konto ist für die Arbeit auf dem eigenen Gerät nicht nötig. Der Server sichert sich verschlüsselt und lässt sich daraus wiederherstellen, läuft aber bisher nur zum Entwickeln. Wände, Türen, Fenster, Räume und Maße lassen sich zeichnen und maßstäblich als PDF ausgeben. Dasselbe Geschoss steht als 3D-Modell bereit, mit Möbeln aus Maßen und Regeln, Materialien, frei formbaren Körpern, Sonne, Leuchten und gerechneten Bildern. Mengen und Stücklisten entstehen daraus von selbst. Artikel aus der eigenen Bibliothek lassen sich aufstellen, auf Moodboards sammeln, kalkulieren und als PDF anbieten. Zeichnungen, Gebäude und Modelle aus anderen Programmen lassen sich übernehmen und ausgeben. Aus dem Projekt entstehen Bestellungen, Zuschnittplan und Nachkalkulation. Auftraggeber sehen Präsentationen und Angebote über einen Link und können sie freigeben.
+Stand: **Phase 12** (Möbelsuche). Die Veröffentlichung ist vorbereitet, noch ohne Signatur, Updates und Server. Projekte mit Kunde, Geschossen, Räumen, Aufgaben, Terminen und Dateien lassen sich anlegen, bearbeiten, lokal speichern, als `.istudio`-Datei austauschen und in ein Studio legen. Ein Konto ist für die Arbeit auf dem eigenen Gerät nicht nötig. Der Server sichert sich verschlüsselt und lässt sich daraus wiederherstellen, läuft aber bisher nur zum Entwickeln. Wände, Türen, Fenster, Räume und Maße lassen sich zeichnen und maßstäblich als PDF ausgeben. Dasselbe Geschoss steht als 3D-Modell bereit, mit Möbeln aus Maßen und Regeln, Materialien, frei formbaren Körpern, Sonne, Leuchten und gerechneten Bildern. Mengen und Stücklisten entstehen daraus von selbst. Artikel aus der eigenen Bibliothek lassen sich aufstellen, auf Moodboards sammeln, kalkulieren und als PDF anbieten. Zeichnungen, Gebäude und Modelle aus anderen Programmen lassen sich übernehmen und ausgeben. Aus dem Projekt entstehen Bestellungen, Zuschnittplan und Nachkalkulation. Auftraggeber sehen Präsentationen und Angebote über einen Link und können sie freigeben.
 
 Das **Handbuch** steht in der App hinter dem Fragezeichen oben rechts. Was vor einer Auslieferung fehlt, steht unter [Veröffentlichung](docs/veroeffentlichung.md), dazu der [Testbetrieb](docs/testbetrieb.md) und die [Sicherheitsprüfung](docs/sicherheit.md).
 
@@ -71,6 +71,7 @@ Die Gründe stehen in [ADR-0024](docs/adr/ADR-0024-3d-ansicht.md), [ADR-0025](do
 
 - **Bibliothek** steht in der Übersicht neben „Kunden“. Artikel lassen sich einzeln anlegen oder unter „Importieren“ aus einer CSV-Tabelle übernehmen.
 - **3D-Modell eines Artikels:** aus GLB, GLTF, OBJ, STL, FBX, DAE, 3DS oder STEP. Nennt das Format keine Einheit, fragt die App danach. Gespeichert wird immer als GLB.
+- **Möbel suchen:** findet freie 3D-Modelle der Sammlung [Poly Haven](https://polyhaven.com) und macht daraus eigene Artikel, in der Bibliothek oder gleich im Modell. Die App verbindet sich erst nach Zustimmung.
 - **Aufstellen:** im Modell im Panel „Bibliothek“. Flächenware wie Parkett wird mit „Als Material“ übernommen und dann einem Boden oder einer Wand zugewiesen.
 - **Preis geändert?** Das Projekt behält seine Fassung. Im Panel „Artikel“ steht, was sich geändert hat, und „Neuere Fassung übernehmen“ holt es.
 - **Kalkulation:** Mengen und Artikelpreise stehen schon da. Preise lassen sich überschreiben, Zeilen ergänzen oder aus dem Angebot nehmen.
@@ -80,7 +81,7 @@ Die Gründe stehen in [ADR-0024](docs/adr/ADR-0024-3d-ansicht.md), [ADR-0025](do
 - **Moodboard:** Bilder, Texte und Farben ziehen, mit „Als Bild“ als PNG ausgeben.
 - **Einkaufspreise** sehen im Studio nur Mitglieder mit dem Recht dazu. Eine exportierte Projektdatei enthält Kalkulation und Angebote, „Ohne Kundendaten“ beides nicht.
 
-Die Gründe stehen in [ADR-0026](docs/adr/ADR-0026-bibliothek-und-kalkulation.md).
+Die Gründe stehen in [ADR-0026](docs/adr/ADR-0026-bibliothek-und-kalkulation.md) und [ADR-0032](docs/adr/ADR-0032-moebelsuche.md).
 
 ## Aufgaben, Termine und Dateien
 

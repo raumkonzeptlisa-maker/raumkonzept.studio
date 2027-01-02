@@ -1,6 +1,6 @@
 # Plan für Phase 12: Möbelsuche in der App
 
-Status: **wartet auf Freigabe**. Noch kein Code.
+Status: **umgesetzt** am 2. Januar 2027, Q1 bis Q7 wie empfohlen. Entscheidungen in [ADR-0032](../adr/ADR-0032-moebelsuche.md).
 Grundlage: ADR-0008 (keine unfertigen Module), ADR-0026 (Bibliothek), ADR-0027 (Import), [Sicherheit](../sicherheit.md).
 
 ## 1. Ziel
@@ -51,7 +51,7 @@ Die Suche ersetzt also keinen vollständigen Möbelkatalog. Für die fehlenden S
 | 12.2 Suche                     | Wortliste, Kategorien, Größenfilter; Seite „Möbel suchen“ mit Bildern, Maßen und Hinweis „Modelle von Poly Haven“                              |
 | 12.3 Übernehmen                | Dateien laden, mit dem vorhandenen Leser in eine GLB-Datei wandeln, Artikel mit deutschem Namen, Maßen, Bild, Quelle und Lizenz anlegen        |
 | 12.4 Aus dem Modell heraus     | Knopf im Panel „Bibliothek“, nach dem Übernehmen gleich aufstellen                                                                             |
-| 12.5 Zustimmung und Sicherheit | Hinweis vor der ersten Verbindung, drei Adressen freigeben, `docs/sicherheit.md`, ADR-0031, Handbuch                                           |
+| 12.5 Zustimmung und Sicherheit | Hinweis vor der ersten Verbindung, drei Adressen freigeben, `docs/sicherheit.md`, ADR-0032, Handbuch                                           |
 
 **Was schon da ist:** der Leser für glTF mit einzelnen Bildern, die Prüfung fremder Modelle, Bibliothek auf dem Gerät und im Studio, das Aufstellen und die Pflichtangabe zu Herkunft und Lizenz. Neu sind Anbindung, Suchseite, Wortliste und Zustimmung. Server und Datenbank ändern sich nicht, neue Pakete sind nicht nötig.
 

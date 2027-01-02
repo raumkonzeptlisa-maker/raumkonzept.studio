@@ -1,4 +1,5 @@
 import { formatMoney, type StoredRecord } from '@interior-studio/core';
+import { SearchIcon } from 'lucide-react';
 import { useCallback, useDeferredValue, useEffect, useState } from 'react';
 import { libraryHref } from '@/app/route';
 import { useLoaded } from '@/app/use-loaded';
@@ -118,12 +119,20 @@ export function ProductList({ place, places }: { place: LibraryPlace; places: Li
         <span role="status" className="text-muted-foreground tabular-nums">
           {data && `${number.format(data.total)} Artikel`}
         </span>
+        {place.can('product', 'edit') && (
+          <Button asChild size="sm" variant="outline" className="ml-auto">
+            <a href={libraryHref(place.id, 'suchen')}>
+              <SearchIcon /> Möbel suchen
+            </a>
+          </Button>
+        )}
       </div>
       {failure !== undefined && <p role="alert">{failure}</p>}
       {empty && (
         <p className="max-w-prose text-base text-muted-foreground">
           Noch keine Artikel. Sie lassen sich einzeln anlegen oder aus einer Tabelle importieren,
-          zum Beispiel aus der Preisliste eines Händlers.
+          zum Beispiel aus der Preisliste eines Händlers. Freie 3D-Modelle gibt es unter „Möbel
+          suchen“.
         </p>
       )}
       {!empty && data?.total === 0 && (

@@ -252,12 +252,16 @@ END-ISO-10303-21;
     await melden(`ok ${name}${typeof ergebnis === 'string' ? `: ${ergebnis}` : ''}`);
   }
 
+  const GESPERRTE_ADRESSE = 'https://gesperrt.invalid';
   const fehler = [];
   window.addEventListener('error', (ereignis) => fehler.push(ereignis.message));
   window.addEventListener('unhandledrejection', (ereignis) => fehler.push(String(ereignis.reason)));
   window.addEventListener('securitypolicyviolation', (ereignis) => {
-    // Zod probiert einmal, ob es Code erzeugen darf, und arbeitet sonst ohne.
-    if (ereignis.blockedURI !== 'eval') fehler.push(`CSP: ${ereignis.violatedDirective}`);
+    // Zod probiert einmal, ob es Code erzeugen darf, und arbeitet sonst ohne. Die gesperrte Adresse
+    // ruft der Selbsttest mit Absicht auf.
+    const erwartet =
+      ereignis.blockedURI === 'eval' || ereignis.blockedURI.startsWith(GESPERRTE_ADRESSE);
+    if (!erwartet) fehler.push(`CSP: ${ereignis.violatedDirective}`);
   });
 
   /** Was eine Authenticator-App zu diesem Schlüssel anzeigt (RFC 6238). */
@@ -628,6 +632,47 @@ END-ISO-10303-21;
         await importiere(inhalt, 'export.istudio');
         await klick('button', 'Als Kopie importieren');
         await meldung('als Kopie');
+      });
+      if (MAC) {
+        await pruefe('Das Programmfenster nennt den Namen der App', () => {
+          const kennung = navigator.userAgent.split(' ').at(-1);
+          if (!/^INTERIOR-STUDIO\/\d/.test(kennung)) throw new Error(navigator.userAgent);
+          return kennung;
+        });
+      }
+      await pruefe('Nach außen sind nur die Adressen der Möbelsuche offen', async () => {
+        const verstoss = new Promise((fertig) =>
+          window.addEventListener('securitypolicyviolation', (ereignis) => {
+            if (ereignis.blockedURI.startsWith(GESPERRTE_ADRESSE)) fertig(ereignis.originalPolicy);
+          }),
+        );
+        const abruf = await fetch(GESPERRTE_ADRESSE).then(
+          () => 'erlaubt',
+          () => 'gesperrt',
+        );
+        if (abruf !== 'gesperrt') throw new Error('Fremde Adresse erreichbar');
+        const regeln = await Promise.race([verstoss, warte(5000)]);
+        if (!regeln) throw new Error('Die Inhaltssperre hat nichts gemeldet');
+        const adressen = (regel) =>
+          (regeln.split(';').find((teil) => teil.trim().startsWith(`${regel} `)) ?? '')
+            .split(/\s+/)
+            .filter((teil) => teil.startsWith('https:'))
+            .sort()
+            .join(' ');
+        const liste = 'https://api.polyhaven.com';
+        const bilder = 'https://cdn.polyhaven.com';
+        const dateien = 'https://dl.polyhaven.org';
+        const soll = {
+          'default-src': '',
+          'script-src': '',
+          'connect-src': `${liste} ${bilder} ${dateien}`,
+          'img-src': bilder,
+          'style-src': '',
+        };
+        for (const [regel, erlaubt] of Object.entries(soll)) {
+          const ist = adressen(regel);
+          if (ist !== erlaubt) throw new Error(`${regel}: ${ist || 'keine'}`);
+        }
       });
       await pruefe('Exportfehler werden erklärt', async () => {
         await klick('a', 'Desktop Küche');

@@ -138,3 +138,135 @@ test('Moodboard: Text, Farbe, Ziehen mit der Maus und Rückgängig', async ({ pa
     .poll(async () => Math.round((await item.boundingBox())!.x))
     .toBe(Math.round(before.x));
 });
+
+/** Antwortet wie Poly Haven. Die Tests rufen die echte Sammlung nie auf. */
+async function catalogStub(page: Page) {
+  const id = 'modern_coffee_table_01';
+  const [x, y, z] = [1.202, 0.39, 0.6];
+  const corners = [0, 1, 2, 3, 4, 5, 6, 7].flatMap((i) => [
+    i & 1 ? x : 0,
+    i & 2 ? y : 0,
+    i & 4 ? z : 0,
+  ]);
+  const faces = [
+    0, 2, 3, 0, 3, 1, 4, 5, 7, 4, 7, 6, 0, 1, 5, 0, 5, 4, 2, 6, 7, 2, 7, 3, 0, 4, 6, 0, 6, 2, 1, 3,
+    7, 1, 7, 5,
+  ];
+  const bin = Buffer.concat([
+    Buffer.from(new Float32Array(corners).buffer),
+    Buffer.from(new Uint16Array(faces).buffer),
+  ]);
+  const gltf = JSON.stringify({
+    asset: { version: '2.0' },
+    scene: 0,
+    scenes: [{ nodes: [0] }],
+    nodes: [{ mesh: 0 }],
+    meshes: [{ primitives: [{ attributes: { POSITION: 0 }, indices: 1, material: 0 }] }],
+    materials: [{ name: 'table' }],
+    buffers: [{ uri: `${id}.bin`, byteLength: bin.length }],
+    bufferViews: [
+      { buffer: 0, byteOffset: 0, byteLength: 96 },
+      { buffer: 0, byteOffset: 96, byteLength: 72 },
+    ],
+    accessors: [
+      {
+        bufferView: 0,
+        componentType: 5126,
+        count: 8,
+        type: 'VEC3',
+        min: [0, 0, 0],
+        max: [x, y, z],
+      },
+      { bufferView: 1, componentType: 5123, count: 36, type: 'SCALAR' },
+    ],
+  });
+  const asset = (name: string, category: string, dimensions: number[]) => ({
+    name,
+    category,
+    dimensions,
+    tags: ['modern'],
+    authors: { 'Kim Beispiel': 'All' },
+  });
+  const assets = {
+    [id]: asset('Modern Coffee Table 01', 'Furniture/Tables/Coffee Tables', [1202, 600, 390]),
+    sofa_02: asset('Sofa 02', 'Furniture/Seating/Sofas & Couches', [1807, 818, 709]),
+    boulder_01: asset('Boulder 01', 'Nature/Rocks & Stone/Boulders', [900, 900, 900]),
+  };
+  const base = 'https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/';
+  const include = { [`${id}.bin`]: { url: `${base}${id}.bin`, size: bin.length } };
+  const files = {
+    gltf: { '1k': { gltf: { url: `${base}${id}.gltf`, size: gltf.length, include } } },
+  };
+  const picture = Buffer.from('UklGRiIAAABXRUJQVlA4IBYAAAAwAQCdASoBAAEADsD+JaQAA3AAAAAA', 'base64');
+  const state = { offline: false, requests: [] as string[] };
+  await page.context().route(/^https:\/\/[^/]*polyhaven\.(com|org)\//, async (route) => {
+    const url = route.request().url();
+    state.requests.push(url);
+    if (state.offline) return route.abort('internetdisconnected');
+    const headers = { 'access-control-allow-origin': '*' };
+    if (url.includes('/assets?')) return route.fulfill({ headers, json: assets });
+    if (url.endsWith(`/files/${id}`)) return route.fulfill({ headers, json: files });
+    if (url.endsWith('.gltf')) return route.fulfill({ headers, body: gltf });
+    if (url.endsWith('.bin')) return route.fulfill({ headers, body: bin });
+    return route.fulfill({ headers, contentType: 'image/webp', body: picture });
+  });
+  return state;
+}
+
+test('Möbelsuche fragt erst, übernimmt einmal und bleibt ohne Internet verständlich', async ({
+  page,
+}) => {
+  const catalog = await catalogStub(page);
+  const offers = page.getByTestId('catalog-offer');
+  const table = offers.filter({ hasText: 'Couchtisch, modern, rechteckig' });
+
+  // Vor der Zustimmung geht nichts hinaus, auch nicht beim Öffnen der Seite.
+  await page.goto('/#/bibliothek');
+  await page.getByRole('link', { name: 'Möbel suchen' }).click();
+  await expect(button(page, 'Zustimmen und suchen')).toBeVisible();
+  await checkAccessibility(page);
+  expect(catalog.requests).toEqual([]);
+
+  await button(page, 'Zustimmen und suchen').click();
+  await expect(page.getByText('2 Treffer')).toBeVisible();
+  await enter(page.getByLabel('Suche', { exact: true }), 'Couchtisch');
+  await expect(offers).toHaveCount(1);
+  await checkAccessibility(page);
+  // Was jemand sucht, bleibt in der App.
+  expect(catalog.requests.join(' ').toLowerCase()).not.toContain('couchtisch');
+
+  await table.getByRole('button').click();
+  await expect(table).toContainText('In die Bibliothek übernommen.');
+  await table.getByRole('button').click();
+  await expect(table).toContainText('Ist schon in der Bibliothek.');
+  await page.getByRole('link', { name: 'Alle Artikel' }).click();
+  await expect(page.getByText('1 Artikel', { exact: true })).toBeVisible();
+
+  await createProject(page, 'Suchraum');
+  await page.getByRole('link', { name: 'Grundriss', exact: true }).click();
+  await button(page, 'Erdgeschoss anlegen').click();
+  await page.getByRole('link', { name: 'Modell', exact: true }).click();
+  await page.getByRole('tab', { name: 'Bibliothek' }).click();
+  await button(page, 'Möbel suchen').click();
+  await table.getByRole('button').click();
+  await expect(table).toContainText('Aufgestellt und in der Bibliothek.');
+  await checkAccessibility(page);
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('product-card')).toHaveCount(1);
+  await saved(page);
+
+  // Nach dem Neuladen ohne Internet: Die Suche erklärt sich, das Möbel steht noch da.
+  catalog.offline = true;
+  await page.reload();
+  await page.getByRole('tab', { name: 'Bibliothek' }).click();
+  await button(page, 'Möbel suchen').click();
+  await expect(page.getByText('Poly Haven ist nicht erreichbar.')).toBeVisible();
+  catalog.offline = false;
+  await button(page, 'Noch einmal versuchen').click();
+  await expect(offers).toHaveCount(2);
+  await button(page, 'Zustimmung zurücknehmen').click();
+  await expect(button(page, 'Zustimmen und suchen')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await page.getByRole('link', { name: 'Kalkulation', exact: true }).click();
+  await expect(page.getByTestId('offer-lines')).toContainText('Couchtisch, modern, rechteckig');
+});

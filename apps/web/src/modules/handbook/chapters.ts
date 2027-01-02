@@ -159,6 +159,14 @@ export const CHAPTERS: readonly Chapter[] = [
         '„Artikel anlegen“ in der „Bibliothek“ oder mit „Importieren“ viele auf einmal aus einer CSV-Tabelle übernehmen.',
       ],
       [
+        'Möbel suchen',
+        '„Möbel suchen“ in der „Bibliothek“ oder im gleichnamigen Panel im Modell zeigt freie 3D-Modelle der Sammlung Poly Haven, zum Beispiel zu Couchtisch oder Holz. „In die Bibliothek übernehmen“ legt einen eigenen Artikel an, im Modell stellt „Übernehmen und aufstellen“ ihn gleich in den Raum. Preise nennt die Sammlung nicht.',
+      ],
+      [
+        'Verbindung zu Poly Haven',
+        'Sie entsteht erst nach „Zustimmen und suchen“ und endet mit „Zustimmung zurücknehmen“. Poly Haven erfährt die Internetadresse des Geräts, den Namen der App und welche Bilder und Modelle geladen werden. Suchtext, Projekte und Kundendaten bleiben hier. Übernommene Möbel gehen auch ohne Internet.',
+      ],
+      [
         '3D-Modell',
         'Beim Artikel unter „Bild, Modell und Oberfläche“ eine Datei aussuchen, zum Beispiel OBJ, 3DS, FBX oder GLB. Zugehörige Bilder gleich mit auswählen. Herkunft und Nutzungsrecht gehören dazu.',
       ],

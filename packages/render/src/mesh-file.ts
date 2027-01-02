@@ -12,6 +12,7 @@ import {
   Mesh,
   MeshStandardMaterial,
   SkinnedMesh,
+  Vector2,
   Vector3,
   type Material,
   type Object3D,
@@ -178,6 +179,8 @@ export interface MeshSetup {
   /** Millimeter je Einheit der Datei. */
   unit: number;
   up: UpAxis;
+  /** Drehung um die Hochachse in Grad, falls vorn nicht dort ist, wo die App es erwartet. */
+  turn?: number;
 }
 
 /** Die wahrscheinliche Einheit und Lage, wenn die Datei dazu schweigt. */
@@ -199,9 +202,10 @@ export function sizeOf({ object }: MeshFile, { unit, up }: MeshSetup): Point3 {
 /** Wandelt das Modell in eine GLB-Datei in Metern um, mit der die App arbeitet. */
 export async function meshFileToGlb(
   { object }: MeshFile,
-  { unit, up }: MeshSetup,
+  { unit, up, turn = 0 }: MeshSetup,
 ): Promise<Uint8Array<ArrayBuffer>> {
   const matrix = new Matrix4().makeScale(unit * METRE, unit * METRE, unit * METRE);
+  if (turn !== 0) matrix.multiply(new Matrix4().makeRotationY((turn * Math.PI) / 180));
   if (up === 'z') matrix.multiply(new Matrix4().makeRotationX(-Math.PI / 2));
   const root = new Group();
   for (const mesh of flatten(object, matrix)) root.add(mesh);
@@ -297,7 +301,7 @@ function flatten(object: Object3D, matrix: Matrix4): Mesh[] {
     const set = (name: string, values: Numbers, size: number) =>
       geometry.setAttribute(name, new BufferAttribute(values.result(), size));
     set('position', position, 3);
-    if (material.map) set('uv', uv, 2);
+    if (withPictures(material)) set('uv', uv, 2);
     if (material.vertexColors) set('color', color, 3);
     if (normal.result().some((value) => value !== 0)) set('normal', normal, 3);
     else geometry = toCreasedNormals(geometry, Math.PI / 6);
@@ -348,7 +352,7 @@ function collect(mesh: Mesh, buckets: Map<string, Bucket>): void {
         if (normal) at.fromBufferAttribute(normal, i).applyMatrix3(turn).normalize();
         else at.set(0, 0, 0);
         bucket.normal.push(at.x, at.y, at.z);
-        if (bucket.material.map) bucket.uv.push(uv!.getX(i), uv!.getY(i));
+        if (withPictures(bucket.material)) bucket.uv.push(uv!.getX(i), uv!.getY(i));
         if (bucket.material.vertexColors)
           bucket.color.push(color!.getX(i), color!.getY(i), color!.getZ(i));
       }
@@ -358,10 +362,16 @@ function collect(mesh: Mesh, buckets: Map<string, Bucket>): void {
 type AnyMaterial = Material & {
   color?: Color;
   map?: Texture | null;
+  normalMap?: Texture | null;
+  normalScale?: Vector2;
+  roughnessMap?: Texture | null;
+  metalnessMap?: Texture | null;
   shininess?: number;
   roughness?: number;
   metalness?: number;
 };
+const withPictures = ({ map, normalMap, roughnessMap, metalnessMap }: MeshStandardMaterial) =>
+  (map ?? normalMap ?? roughnessMap ?? metalnessMap) !== null;
 const usable = (map: Texture | null | undefined): map is Texture => {
   const image = map?.image as { width?: number } | null | undefined;
   // Der Platzhalter für fehlende Bilder ist einen Punkt breit.
@@ -372,13 +382,25 @@ function standard(original: AnyMaterial, hasUv: boolean, hasColor: boolean): Mes
   // Ältere Formate kennen nur Glanz. Ein hoher Wert heißt glatt.
   const roughness =
     original.roughness ?? (shininess === undefined ? 0.8 : Math.sqrt(2 / (shininess + 2)));
+  const own = (picture: Texture | null | undefined) =>
+    hasUv && usable(picture) ? picture : undefined;
+  const [normalMap, roughnessMap, metalnessMap] = [
+    own(original.normalMap),
+    own(original.roughnessMap),
+    own(original.metalnessMap),
+  ];
   return new MeshStandardMaterial({
     name,
     color: color?.clone() ?? new Color('#b8b8b8'),
-    map: hasUv && usable(map) ? map : null,
+    map: own(map) ?? null,
+    ...(normalMap && { normalMap, normalScale: original.normalScale ?? new Vector2(1, 1) }),
+    ...(roughnessMap && { roughnessMap }),
+    ...(metalnessMap && { metalnessMap }),
     vertexColors: hasColor && original.vertexColors,
     roughness: Math.min(1, Math.max(0.1, roughness)),
-    metalness: original.metalness ?? 0,
+    // Der Wert gilt zusammen mit dem Bild. Fehlt es, wäre sonst alles aus Metall.
+    metalness: original.metalnessMap && !metalnessMap ? 0 : (original.metalness ?? 0),
+    alphaTest: original.alphaTest,
     opacity: opacity > 0 ? opacity : 1,
     transparent: opacity > 0 && opacity < 1,
     side: DoubleSide,

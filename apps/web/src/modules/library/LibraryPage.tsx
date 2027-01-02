@@ -1,5 +1,5 @@
 import type { ProjectStore } from '@interior-studio/io';
-import { FileUpIcon, PlusIcon } from 'lucide-react';
+import { ChevronLeftIcon, FileUpIcon, PlusIcon } from 'lucide-react';
 import { useEffect } from 'react';
 import { useAccount } from '@/app/account';
 import { Header } from '@/app/Header';
@@ -7,6 +7,7 @@ import { MainNav } from '@/app/MainNav';
 import { PRODUCT_NAME } from '@/app/product';
 import { libraryHref, SIGN_IN_HREF } from '@/app/route';
 import { DEVICE } from '@/app/studios';
+import { CatalogSearch } from '@/modules/catalog/CatalogSearch';
 import { Button } from '@/ui/button';
 import { AccountingPage } from './AccountingPage';
 import { CostsPage } from './CostsPage';
@@ -55,6 +56,21 @@ export function LibraryPage({ store, place: placeId = DEVICE, view }: Props) {
     if (view === 'absender') return <SenderPage place={place} />;
     if (view === 'kosten') return <CostsPage place={place} />;
     if (view === 'import' && place.can('product', 'edit')) return <ImportPage place={place} />;
+    if (view === 'suchen' && place.can('product', 'edit'))
+      return (
+        <>
+          <Button asChild variant="ghost" size="sm" className="justify-self-start">
+            <a href={libraryHref(place.id)}>
+              <ChevronLeftIcon /> Alle Artikel
+            </a>
+          </Button>
+          <div className="grid gap-1">
+            <h2 className="text-xl font-semibold">Möbel suchen</h2>
+            <p className="text-muted-foreground">Bibliothek: {place.label}</p>
+          </div>
+          <CatalogSearch key={place.id} place={place} />
+        </>
+      );
     if (view === 'neu' && place.can('product', 'edit'))
       return <ProductPage key="neu" place={place} id={undefined} />;
     return <ProductPage key={view} place={place} id={view} />;

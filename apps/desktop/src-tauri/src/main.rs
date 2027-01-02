@@ -7,6 +7,22 @@ mod save;
 mod selbsttest;
 mod server;
 
+/// Poly Haven verlangt, dass Anfragen den Namen der App erkennen lassen. Unter Windows steht er in
+/// der mitgeschickten Herkunft. WebKit schickt von einer Programmadresse aus keine, darum steht er
+/// auf dem Mac hinter der üblichen Kennung des Programmfensters.
+#[cfg(target_os = "macos")]
+fn with_app_name(mut context: tauri::Context) -> tauri::Context {
+    const USER_AGENT: &str = concat!(
+        "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) ",
+        "INTERIOR-STUDIO/",
+        env!("CARGO_PKG_VERSION")
+    );
+    for window in &mut context.config_mut().app.windows {
+        window.user_agent = Some(USER_AGENT.into());
+    }
+    context
+}
+
 fn main() {
     let builder = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
@@ -29,8 +45,12 @@ fn main() {
     #[cfg(feature = "selbsttest")]
     let builder = selbsttest::install(builder);
 
+    let context = tauri::generate_context!();
+    #[cfg(target_os = "macos")]
+    let context = with_app_name(context);
+
     builder
-        .run(tauri::generate_context!())
+        .run(context)
         .expect("INTERIOR STUDIO konnte nicht starten");
 }
 

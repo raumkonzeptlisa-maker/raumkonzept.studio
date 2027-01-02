@@ -66,5 +66,5 @@ Der Webserver muss Folgendes tun, die App kann es nicht selbst:
 ## Vor der ersten Auslieferung klären
 
 - Lizenzpflichten von Open CASCADE (LGPL 2.1 mit Ausnahme) und web-ifc (MPL 2.0), am besten mit Rechtsberatung.
-- Impressum, Datenschutzerklärung, Nutzungsbedingungen, Name und Marke.
+- Impressum, Datenschutzerklärung samt Möbelsuche bei Poly Haven, Nutzungsbedingungen, Name und Marke.
 - Testbetrieb nach [Plan](testbetrieb.md) ohne offenen schweren Fehler.

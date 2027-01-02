@@ -53,3 +53,13 @@ export { ifcGuid, writeIfc, type IfcFile, type IfcNames } from './exchange/ifc-w
 export { writeStep, type StepPart } from './exchange/step-write';
 export { boundsOfMeshes, type RawMesh } from './exchange/raw-mesh';
 export type { IfcBuilding } from './exchange/ifc-read';
+export {
+  CATALOG_HOSTS,
+  CatalogError,
+  catalogPage,
+  loadCatalog,
+  loadModelFiles,
+  loadPreview,
+  previewUrl,
+  type CatalogModel,
+} from './catalog/poly-haven';
