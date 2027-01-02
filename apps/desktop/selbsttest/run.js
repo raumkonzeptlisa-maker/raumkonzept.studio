@@ -13,6 +13,8 @@ const programm = process.argv[2];
 if (!programm) throw new Error('Aufruf: node selbsttest/run.js <Programmdatei>');
 const STARTS = 10;
 const ABSTUERZE = 5;
+/** Der große Ablauf rechnet auch ein Bild. Ohne Grafikkarte dauert allein das über eine Minute. */
+const FRIST_MS = { ablauf: 300_000 };
 const ordner = mkdtempSync(path.join(tmpdir(), 'istudio-selbsttest-'));
 for (const name of ['direkt', 'dialog', 'ohne-kunden', 'dateien', 'plan', 'modell', 'angebot'])
   mkdirSync(path.join(ordner, name));
@@ -31,8 +33,12 @@ async function starte(schritt, beiZeile = () => {}, zugang = {}) {
     },
     stdio: ['ignore', 'pipe', 'inherit'],
   });
-  const frist = setTimeout(() => kind.kill('SIGKILL'), 60_000);
   const zeilen = [];
+  const dauer = FRIST_MS[schritt] ?? 60_000;
+  const frist = setTimeout(() => {
+    schreibe(`Nach ${dauer / 1000} s abgebrochen, zuletzt: ${zeilen.at(-1) ?? 'keine Meldung'}`);
+    kind.kill('SIGKILL');
+  }, dauer);
   createInterface({ input: kind.stdout }).on('line', (zeile) => {
     zeilen.push(zeile);
     beiZeile(zeile, kind);
@@ -226,7 +232,7 @@ try {
   schreibe(`ok ${STARTS} Starts, bedienbar nach ${zeiten.join(', ')} ms`);
 
   const ablauf = await starte('ablauf', schreibe);
-  erwarte(ablauf.code === 0, `Ablauf endete mit ${ablauf.code}`);
+  erwarte(ablauf.code === 0, `Ablauf endete mit ${ablauf.code} nach: ${ablauf.zeilen.at(-1)}`);
   erwarte(ablauf.zeilen.at(-1)?.startsWith('ok Eingabe begonnen'), 'Ablauf ist unvollständig');
 
   pruefeExport('direkt', { mitKunde: true });
@@ -272,5 +278,8 @@ try {
   schreibe('Selbsttest bestanden.');
 } catch (error) {
   schreibe(`Selbsttest fehlgeschlagen: ${error.message}`);
+  // Als Anmerkung zeigt GitHub die Ursache auch ohne Anmeldung.
+  if (process.env.GITHUB_ACTIONS)
+    schreibe(`::error title=Selbsttest::${error.message.replace(/[%\r\n]+/g, ' ')}`);
   process.exitCode = 1;
 }

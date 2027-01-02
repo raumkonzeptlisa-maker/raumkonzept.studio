@@ -555,6 +555,13 @@ END-ISO-10303-21;
         await bis('Gesamtpreis', () =>
           document.querySelector('[data-testid="offer-total"]')?.textContent.includes('2.259,81'),
         );
+        // Ohne Absender verweist die App zuerst auf dessen Angaben.
+        await klick('button', 'Angebot aus der Kalkulation');
+        await klick('a', 'Absender anlegen');
+        await tippe('Name oder Firma', 'Studio Selbsttest');
+        await klick('button', 'Speichern');
+        await meldung('Neue Angebote verwenden diesen Absender.');
+        window.history.back();
         await klick('button', 'Angebot aus der Kalkulation');
         await bis('Angebot', () =>
           document.querySelector('[data-testid="quote"]')?.textContent.includes('2.259,81'),
