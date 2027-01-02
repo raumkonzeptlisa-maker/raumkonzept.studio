@@ -8,8 +8,12 @@ use tauri::{AppHandle, Builder, WebviewWindow, Wry};
 
 pub fn install(builder: Builder<Wry>) -> Builder<Wry> {
     builder.plugin(script()).invoke_handler(tauri::generate_handler![
-        crate::save::save_file,
+        crate::save::save_begin,
+        crate::save::save_chunk,
+        crate::save::save_end,
         crate::server::server_request,
+        crate::server::server_upload,
+        crate::server::server_download,
         crate::set_menu_state,
         melden,
         beenden,
@@ -60,14 +64,16 @@ fn ordner_setzen(name: String, mit_dialog: bool) {
 
 /// Die einzige Datei im Zielordner.
 #[tauri::command]
-fn datei_lesen() -> Result<Vec<u8>, String> {
+fn datei_lesen() -> Result<tauri::ipc::Response, String> {
     let lies = || -> std::io::Result<Vec<u8>> {
         let eintrag = std::fs::read_dir(dialog_ordner())?
             .next()
             .ok_or(std::io::ErrorKind::NotFound)??;
         std::fs::read(eintrag.path())
     };
-    lies().map_err(|error| error.to_string())
+    lies()
+        .map(tauri::ipc::Response::new)
+        .map_err(|error| error.to_string())
 }
 
 #[tauri::command]

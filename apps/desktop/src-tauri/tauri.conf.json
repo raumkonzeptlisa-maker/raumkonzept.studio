@@ -23,7 +23,8 @@
     "security": {
       "csp": {
         "default-src": "'self'",
-        "connect-src": "'self' ipc: http://ipc.localhost",
+        "script-src": "'self' 'wasm-unsafe-eval'",
+        "connect-src": "'self' blob: ipc: http://ipc.localhost",
         "img-src": "'self' data: blob:",
         "style-src": "'self' 'unsafe-inline'",
         "object-src": "'none'"
@@ -32,7 +33,7 @@
   },
   "bundle": {
     "active": true,
-    "targets": ["app", "nsis"],
+    "targets": ["app", "dmg", "nsis"],
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
@@ -40,6 +41,7 @@
       "icons/icon.icns",
       "icons/icon.ico"
     ],
-    "macOS": { "minimumSystemVersion": "13.0" }
+    "macOS": { "minimumSystemVersion": "13.0" },
+    "windows": { "nsis": { "languages": ["German"] } }
   }
 }

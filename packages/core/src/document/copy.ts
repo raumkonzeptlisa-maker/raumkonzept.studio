@@ -9,8 +9,9 @@ export function copyDocument(
   document: ProjectDocument,
   changes: { number: string; title: string; at: string },
   newId: () => string,
+  /** Nimmt auf, welche neue Kennung an die Stelle welcher alten tritt. */
+  ids = new Map<string, string>(),
 ): ProjectDocument {
-  const ids = new Map<string, string>();
   for (const table of Object.values(document.entities)) {
     for (const id of Object.keys(table)) ids.set(id, newId());
   }

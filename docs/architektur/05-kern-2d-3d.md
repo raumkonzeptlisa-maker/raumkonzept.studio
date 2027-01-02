@@ -61,12 +61,12 @@ Umfang für Phase 3: Objektfang (Endpunkt, Mitte, Schnittpunkt, Lot, Achse), Zah
 
 ## 5.7 3D-Darstellung und Rendering
 
-| Stufe           | Technik                         | Zweck                      | Kennzeichen |
-| --------------- | ------------------------------- | -------------------------- | ----------- |
-| Arbeitsansicht  | Three.js mit WebGL2             | flüssiges Arbeiten         | R           |
-| Präsentation    | wie oben, höhere Qualität       | Kundentermin               | R           |
-| Fotorealistisch | `three-gpu-pathtracer` (0.0.31) | Bilder ohne Zusatzprogramm | R, Risiko   |
-| Extern          | Blender mit Cycles              | höchste Qualität           | R, Auflagen |
+| Stufe           | Technik                        | Zweck                      | Kennzeichen |
+| --------------- | ------------------------------ | -------------------------- | ----------- |
+| Arbeitsansicht  | Three.js mit WebGL2            | flüssiges Arbeiten         | R           |
+| Präsentation    | wie oben, höhere Qualität      | Kundentermin               | R           |
+| Fotorealistisch | eigener Bildrechner (ADR-0025) | Bilder ohne Zusatzprogramm | R, Risiko   |
+| Extern          | Blender mit Cycles             | höchste Qualität           | R, Auflagen |
 
 **Warum WebGL2 die Basis ist:** WebGPU im Safari-Unterbau setzt macOS 26 voraus ([WebKit](https://bugs.webkit.org/show_bug.cgi?id=299237)). Tauri nutzt auf dem Mac genau diesen Unterbau. Auf älteren Macs, auch auf diesem mit macOS 13, gäbe es sonst keine 3D-Ansicht in der Desktop-App.
 
@@ -74,7 +74,7 @@ Umfang für Phase 3: Objektfang (Endpunkt, Mitte, Schnittpunkt, Lot, Achse), Zah
 
 ## 5.8 Leistungsbudgets
 
-Zielwerte aus v0.4.1, **noch nicht gemessen**, soweit nicht anders angegeben:
+Zielwerte aus v0.4.1, **noch nicht gemessen**, soweit nicht anders angegeben. Messwerte mit einem ganzen Gebäude stehen im [Protokoll](../messprotokolle/grosses-gebaeude.md):
 
 | Vorgang                                  | Ziel                 | Nachweis                                          |
 | ---------------------------------------- | -------------------- | ------------------------------------------------- |
@@ -86,4 +86,4 @@ Zielwerte aus v0.4.1, **noch nicht gemessen**, soweit nicht anders angegeben:
 | 1 Million Dreiecke                       | 30 Bilder je Sekunde | P1                                                |
 | Auswahl per Klick                        | unter 16 ms          | P1                                                |
 
-Mittel dafür: gleiche Möbel nur einmal im Grafikspeicher, räumlicher Suchindex (`three-mesh-bvh`), vereinfachte Modelle in der Ferne, komprimierte Texturen, Neuzeichnen nur bei Änderung. Die Bibliothek lädt Listen seitenweise und zeichnet nur sichtbare Einträge.
+Mittel dafür: gleiche Möbel nur einmal im Grafikspeicher, räumlicher Suchindex, vereinfachte Modelle in der Ferne, komprimierte Texturen, Neuzeichnen nur bei Änderung. Die Bibliothek lädt Listen seitenweise und zeichnet nur sichtbare Einträge.

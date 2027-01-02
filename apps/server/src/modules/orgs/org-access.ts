@@ -1,5 +1,5 @@
 import { can, needsSecondFactor, type Permission, type Role } from '@interior-studio/contracts';
-import { newId } from '@interior-studio/core';
+import { newId, type RecordKind } from '@interior-studio/core';
 import { Inject, Injectable } from '@nestjs/common';
 import { and, eq } from 'drizzle-orm';
 import { Database, type Transaction } from '../../db/database';
@@ -11,9 +11,16 @@ export interface Actor {
   userId: string;
   orgId: string;
   role: Role;
+  canSeePurchasing: boolean;
 }
 
-const READ_ONLY: ReadonlySet<Permission> = new Set<Permission>(['org.read', 'client.read']);
+const READ_ONLY: ReadonlySet<Permission> = new Set<Permission>([
+  'org.read',
+  'client.read',
+  'planning.read',
+  'project.read',
+  'catalog.read',
+]);
 
 /** Einziger Weg der Fachmodule in ein Studio. */
 @Injectable()
@@ -40,7 +47,7 @@ export class OrgAccess {
           .for('update');
       }
       const [member] = await tx
-        .select({ role: membership.role })
+        .select({ role: membership.role, canSeePurchasing: membership.canSeePurchasing })
         .from(membership)
         .where(and(eq(membership.orgId, orgId), eq(membership.userId, user.id)));
       // Dieselbe Antwort wie bei einem Studio, das es nicht gibt.
@@ -49,7 +56,7 @@ export class OrgAccess {
         throw new AppError('second-factor-required');
       }
       if (!can(member.role, permission)) throw new AppError('forbidden');
-      return work(tx, { userId: user.id, orgId, role: member.role });
+      return work(tx, { userId: user.id, orgId, ...member });
     });
   }
 }
@@ -57,7 +64,17 @@ export class OrgAccess {
 interface AuditEntry {
   orgId: string;
   userId?: string;
-  entityType: 'organization' | 'membership' | 'invitation' | 'client';
+  entityType:
+    | 'organization'
+    | 'membership'
+    | 'invitation'
+    | 'client'
+    | 'task'
+    | 'appointment'
+    | 'project'
+    | 'share'
+    | 'assistant'
+    | RecordKind;
   entityId: string;
   action: string;
   changes?: Record<string, unknown>;

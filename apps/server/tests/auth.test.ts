@@ -40,6 +40,7 @@ describe('Anmelden und abmelden', () => {
     expect(cookie).toMatch(/HttpOnly/i);
     expect(cookie).toMatch(/SameSite=Strict/i);
     expect(response.headers['cache-control']).toBe('no-store');
+    expect(response.headers['content-security-policy']).toContain("default-src 'none'");
   });
 
   it('antwortet bei falschem Passwort und unbekannter Adresse gleich', async () => {
@@ -68,6 +69,21 @@ describe('Anmelden und abmelden', () => {
     }
     expect(results).toEqual([...Array<number>(20).fill(401), 429]);
     expect((await server.signIn(server.newClient(), email)).status).toBe(200);
+  });
+
+  it('unterscheidet Personen hinter dem eigenen Webserver', async () => {
+    const studio = await server.createStudio();
+    const { email } = await studio.add('designer');
+    const proxy = server.newClient('127.0.0.1');
+    const attempt = async (from: string, password: string) =>
+      (await proxy.send('POST', 'auth/sign-in', { email, password }, { 'x-forwarded-for': from }))
+        .status;
+    const results = [];
+    // Der Webserver hängt die wirkliche Adresse hinten an. Was davor steht, ist frei erfunden.
+    for (let i = 0; i < 21; i++)
+      results.push(await attempt(`9.9.9.${i}, 203.0.113.7`, 'falsch-falsch-falsch'));
+    expect(results).toEqual([...Array<number>(20).fill(401), 429]);
+    expect(await attempt('203.0.113.8', 'falsch-falsch-falsch')).toBe(401);
   });
 
   it('lehnt Anfragen fremder Seiten ab', async () => {

@@ -1,0 +1,30 @@
+{
+  "name": "@interior-studio/render",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Darstellung von Plan und Modell",
+  "exports": {
+    ".": "./src/index.ts",
+    "./mesh-file": "./src/mesh-file.ts",
+    "./model": "./src/model.ts",
+    "./photo": "./src/photo-entry.ts",
+    "./trace": "./src/trace-entry.ts",
+    "./shaping": "./src/shaping.ts"
+  },
+  "sideEffects": false,
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.tests.json"
+  },
+  "dependencies": {
+    "@interior-studio/core": "workspace:*",
+    "manifold-3d": "4.0.0",
+    "three": "0.187.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "@types/three": "0.187.0",
+    "vitest": "5.1.2"
+  }
+}

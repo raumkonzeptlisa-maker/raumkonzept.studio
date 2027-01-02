@@ -8,6 +8,7 @@
   "scripts": {
     "test": "vitest run",
     "messung": "tsx scripts/messung.ts",
+    "messung:gebaeude": "tsx scripts/grossprojekt.ts",
     "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.tests.json"
   },
   "dependencies": {

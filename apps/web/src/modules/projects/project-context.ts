@@ -1,13 +1,18 @@
 import type { Project, ProjectDocument } from '@interior-studio/core';
-import type { ClientRegister, ProjectSession, SessionState } from '@interior-studio/io';
+import type { ProjectSession, ProjectStore, SessionState } from '@interior-studio/io';
+import type { ProjectStudio } from '@/modules/studio/use-project-sync';
 import { createContext, use, useSyncExternalStore } from 'react';
 
 interface OpenProject {
   session: ProjectSession;
   /** Nummern der anderen Projekte, denn jede darf nur einmal vorkommen. */
   otherNumbers: ReadonlySet<string>;
-  /** Das Kundenverzeichnis auf diesem Gerät. */
-  clients: ClientRegister;
+  store: ProjectStore;
+  studio: ProjectStudio | undefined;
+  /** Meldet eine Änderung außerhalb der Zeichnung, damit sie ins Studio kommt. */
+  changed: () => void;
+  /** Öffnet das Projekt neu und zeigt dabei einen Hinweis. */
+  reload: (text?: string) => Promise<void>;
 }
 
 export const ProjectContext = createContext<OpenProject | undefined>(undefined);

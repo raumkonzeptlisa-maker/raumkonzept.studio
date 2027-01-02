@@ -16,7 +16,7 @@ Sortiert nach Dringlichkeit. W = Wahrscheinlichkeit, A = Auswirkung, jeweils als
 | R8  | Unterschiede zwischen Windows- und Mac-Unterbau von Tauri                 | hoch    | mittel | P10 schon in Phase 1; WebGL2 als Basis; Electron als Ausweg                                     |
 | R9  | Datenverlust beim Offline-Abgleich                                        | mittel  | hoch   | Journal, Konflikterkennung, unveränderliche Speicherstände, Wiederherstellungstests             |
 | R10 | Kundendaten gelangen an Unbefugte                                         | niedrig | hoch   | Zwei Ebenen Mandantentrennung, automatische Zugriffstests, externe Prüfung vor Veröffentlichung |
-| R11 | Eine Bibliothek wird nicht weiter gepflegt oder ändert ihre Schnittstelle | hoch    | mittel | Eigene Adapter; betrifft besonders `web-ifc`, `three-gpu-pathtracer` und Open-CASCADE-Pakete    |
+| R11 | Eine Bibliothek wird nicht weiter gepflegt oder ändert ihre Schnittstelle | hoch    | mittel | Eigene Adapter; betrifft besonders `web-ifc` und Open-CASCADE-Pakete                            |
 | R12 | Lizenzpflichten (GPL, LGPL, MPL) verletzt                                 | mittel  | hoch   | Automatische Lizenzprüfung; GPL-Code nie im Produkt; Rechtsprüfung vor Veröffentlichung         |
 | R13 | KI liefert falsche Maße oder erfundene Produkte                           | hoch    | mittel | Nur Vorschläge; Maße kommen aus dem Kern, Produkte nur aus dem Katalog                          |
 | R14 | Wissen hängt an einer Person                                              | mittel  | hoch   | Entscheidungen und Anleitungen im Repository, Backups außerhalb des Rechners                    |

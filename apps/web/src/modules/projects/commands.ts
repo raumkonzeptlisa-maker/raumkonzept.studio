@@ -13,7 +13,6 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { commitDrafts, discardDrafts } from './drafts';
-import { projectOf } from './project-context';
 import { movePanel, resetLayout, type Side, type WorkspaceId } from './layout';
 
 export interface CommandContext {
@@ -88,7 +87,8 @@ export const COMMANDS: readonly UiCommand[] = [
     label: 'Ohne Kundendaten exportieren',
     icon: UserRoundXIcon,
     group: 'toolbar',
-    enabled: ({ session }) => projectOf(session.getState().history.document).clientId !== undefined,
+    // Auch ohne Kunden: Aufgaben, Termine und Dateien können Persönliches enthalten.
+    enabled: () => true,
     run: ({ exportProject }) => exportProject({ withoutClient: true }),
   },
   move('left', 'Aktives Panel an den linken Rand', ArrowLeftToLineIcon),

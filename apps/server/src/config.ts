@@ -13,15 +13,21 @@ const configSchema = z.object({
   DATABASE_AUTH_URL: z.string().min(1),
   /** Unterschreibt Cookies und verschlüsselt die Geheimnisse der zweiten Faktoren. */
   AUTH_SECRET: z.string().min(32),
-  /** E-Mails landen als Dateien hier. Ein Versandanbieter wird vor Meilenstein 2.5 gewählt. */
+  /** E-Mails landen als Dateien hier. Ein Versandanbieter steht noch nicht fest. */
   MAIL_FOLDER: z.string().min(1),
+  /** Inhalte der Projekte. Ein S3-Speicher ersetzt den Ordner, sobald ein Anbieter feststeht. */
+  FILES_FOLDER: z.string().min(1),
 });
 export type Config = z.infer<typeof configSchema>;
 
+type Environment = Record<string, string | undefined>;
+
 /** Meldet nur Namen und Grund, nie den Wert: Er könnte ein Passwort sein. */
-export function readConfig(env: Record<string, string | undefined>): Config {
-  const result = configSchema.safeParse(env);
+export function parseSettings<T extends z.ZodType>(schema: T, env: Environment): z.output<T> {
+  const result = schema.safeParse(env);
   if (result.success) return result.data;
   const problems = result.error.issues.map((issue) => `${issue.path.join('.')}: ${issue.message}`);
   throw new Error(`Einstellungen des Servers fehlen oder sind ungültig.\n${problems.join('\n')}`);
 }
+
+export const readConfig = (env: Environment): Config => parseSettings(configSchema, env);

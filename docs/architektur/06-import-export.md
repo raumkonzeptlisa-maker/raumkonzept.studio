@@ -44,6 +44,8 @@ Aus einem reinen Netz lassen sich keine Wände oder Möbelteile zuverlässig zur
 
 **DWG:** Die freie Bibliothek LibreDWG gibt es auch als WASM-Paket, sie steht aber unter der GPL-3.0. Der Einbau in ein nicht quelloffenes Produkt ist damit praktisch ausgeschlossen. Die ODA nennt für die kleinste kommerzielle Stufe 3.000 US-Dollar im ersten Jahr und 2.250 US-Dollar danach, mit eingeschränkter kommerzieller Nutzung; die Stufe ohne diese Einschränkung kostet 7.500 und danach 4.500 US-Dollar ([ODA-Preise](https://www.opendesign.com/pricing.md)). Ob die kleine Stufe für eine Web-App genügt, muss die ODA bestätigen.
 
+Stand nach Phase 7: [ADR-0027](../adr/ADR-0027-import-und-export.md). DXF, IFC und STEP schreibt eigener Code.
+
 ## 6.4 Qualitätsnachweis
 
 Ein Format gilt erst als unterstützt, wenn echte Dateien aus mindestens drei Programmen getestet sind, Maße auf 1 mm stimmen, beschädigte Dateien sauber abgewiesen werden und der Hin- und Rückweg als Golden File vorliegt. Die Liste der getesteten Programme und Versionen wird veröffentlicht.

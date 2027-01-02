@@ -12,3 +12,5 @@ allowBuilds:
   '@embedded-postgres/linux-arm64': true
   '@embedded-postgres/linux-x64': true
   '@embedded-postgres/windows-x64': true
+minimumReleaseAgeExclude:
+  - occt-wasm@5.32.1

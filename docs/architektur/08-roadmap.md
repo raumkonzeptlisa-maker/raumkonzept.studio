@@ -9,12 +9,12 @@ Die zehn Phasen folgen dem Brief. Eine Phase beginnt erst, wenn die Abnahme der 
 | P2       | Ist Manifold schnell und robust genug?             | 3         | Vorläufig bestanden. Es fehlen Messrechner und Browser-Test |
 | P5       | Tragen Dokument, Rückgängig und Speichern?         | 1         | In v0.4.1 geplant; laut PA-2 direkt als Produkttests        |
 | P10      | Läuft die App in Tauri auf Windows und macOS?      | 2         | Bestanden (ADR-0015)                                        |
-| P3       | Bleiben Wände und Räume bei Änderungen stabil?     | 3         | offen, höchstes Geometrierisiko                             |
-| P7       | Welche PDF-Bibliothek liefert maßstäbliche Pläne?  | 3         | offen                                                       |
-| P1       | Welche Szenengröße läuft flüssig?                  | 4         | offen                                                       |
-| P4       | Stimmen Möbel, Teile und Stückliste immer überein? | 5         | offen                                                       |
-| P6       | Taugt Pathtracing im Browser?                      | 5         | offen                                                       |
-| P11      | Welches Open-CASCADE-Paket?                        | 5         | neu                                                         |
+| P3       | Bleiben Wände und Räume bei Änderungen stabil?     | 3         | Bestanden, 200 von 200 (ADR-0023)                           |
+| P7       | Welche PDF-Bibliothek liefert maßstäbliche Pläne?  | 3         | Keine nötig, eigener Schreiber (ADR-0023)                   |
+| P1       | Welche Szenengröße läuft flüssig?                  | 4         | Vorläufig bestanden (ADR-0024), Messrechner fehlt           |
+| P4       | Stimmen Möbel, Teile und Stückliste immer überein? | 5         | bestanden, ADR-0025                                         |
+| P6       | Taugt Pathtracing im Browser?                      | 5         | nicht bestanden, eigener Bildrechner, ADR-0025              |
+| P11      | Welches Open-CASCADE-Paket?                        | 7         | `occt-wasm` (ADR-0027)                                      |
 
 ## 8.2 Phasen
 

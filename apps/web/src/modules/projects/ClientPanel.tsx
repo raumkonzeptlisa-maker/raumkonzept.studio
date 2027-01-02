@@ -35,8 +35,8 @@ import { projectOf, useOpenProject } from './project-context';
 const SHOWN = 8;
 
 export function ClientPanel() {
-  const { session, document, clients } = useOpenProject();
-  const places = usePlaces(clients);
+  const { session, document, store } = useOpenProject();
+  const places = usePlaces(store.clients);
   const [choosing, setChoosing] = useState(false);
   const { clientId } = projectOf(document);
   const client = clientId === undefined ? undefined : document.entities.clients[clientId];

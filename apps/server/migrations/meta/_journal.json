@@ -22,6 +22,48 @@
       "when": 1798844618330,
       "tag": "0002_kunden",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1798847305446,
+      "tag": "0003_planung",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1798848777557,
+      "tag": "0004_projekte",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1798850217785,
+      "tag": "0005_sicherung",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798858025021,
+      "tag": "0006_verzeichnisse",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1798863481448,
+      "tag": "0007_freigaben",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1798865591739,
+      "tag": "0008_assistent",
+      "breakpoints": true
     }
   ]
 }

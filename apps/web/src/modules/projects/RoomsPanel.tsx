@@ -1,4 +1,4 @@
-import { newId, type Level, type Room } from '@interior-studio/core';
+import { formatArea, newId, planOfLevel, type Level, type Room } from '@interior-studio/core';
 import { PlusIcon, Trash2Icon } from 'lucide-react';
 import { useState } from 'react';
 import { attempt } from '@/app/texts';
@@ -62,6 +62,7 @@ export function RoomsPanel() {
               <th className="w-16 font-medium">Nummer</th>
               <th className="font-medium">Name</th>
               <th className="w-32 font-medium">Geschoss</th>
+              <th className="w-20 text-right font-medium">Fläche</th>
               <th className="font-medium">Notiz</th>
               <th className="w-8">
                 <span className="sr-only">Löschen</span>
@@ -111,8 +112,9 @@ interface RowProps {
 }
 
 function RoomRow({ room, levels, onError }: RowProps) {
-  const { session } = useOpenProject();
+  const { session, document } = useOpenProject();
   const { id } = room;
+  const drawn = planOfLevel(document, room.levelId)?.rooms.find((item) => item.room.id === id);
   const disabled = !session.editable;
   const update = (changes: {
     name?: string;
@@ -159,6 +161,9 @@ function RoomRow({ room, levels, onError }: RowProps) {
             ))}
           </NativeSelect>
         </td>
+        <td className="text-right whitespace-nowrap tabular-nums">
+          {drawn?.region ? formatArea(drawn.region.area) : drawn?.state === 'open' ? 'offen' : '–'}
+        </td>
         <td>
           <Input {...control('Notiz', notes)} />
         </td>
@@ -176,7 +181,7 @@ function RoomRow({ room, levels, onError }: RowProps) {
       </tr>
       {name.error !== undefined && (
         <tr>
-          <td colSpan={5} id={errorId} className="text-xs text-destructive">
+          <td colSpan={6} id={errorId} className="text-xs text-destructive">
             {name.error}
           </td>
         </tr>

@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
 import { createInterface } from 'node:readline';
-import { inflateRawSync } from 'node:zlib';
+import { inflateRawSync, inflateSync } from 'node:zlib';
 import { setTimeout as warte } from 'node:timers/promises';
 
 const programm = process.argv[2];
@@ -14,7 +14,8 @@ if (!programm) throw new Error('Aufruf: node selbsttest/run.js <Programmdatei>')
 const STARTS = 10;
 const ABSTUERZE = 5;
 const ordner = mkdtempSync(path.join(tmpdir(), 'istudio-selbsttest-'));
-for (const name of ['direkt', 'dialog', 'ohne-kunden']) mkdirSync(path.join(ordner, name));
+for (const name of ['direkt', 'dialog', 'ohne-kunden', 'dateien', 'plan', 'modell', 'angebot'])
+  mkdirSync(path.join(ordner, name));
 mkdirSync(path.join(ordner, 'gesperrt'), { mode: 0o555 });
 const schreibe = (text) => process.stdout.write(`${text}\n`);
 
@@ -120,6 +121,57 @@ function entpacke(zip) {
   return text;
 }
 
+/** Im Plan 1:50 müssen die 4,20 m des Raums genau 84 mm messen. */
+function pruefePlan() {
+  const [name, ...weitere] = readdirSync(path.join(ordner, 'plan'));
+  erwarte(name?.endsWith('1-50.pdf') && weitere.length === 0, `Plan fehlt: ${name}`);
+  const pdf = readFileSync(path.join(ordner, 'plan', name));
+  const kopf = /\/Length (\d+) \/Filter \/FlateDecode >>\nstream\n/.exec(pdf.toString('latin1'));
+  erwarte(pdf.subarray(0, 5).toString() === '%PDF-' && kopf, 'Plan ist kein PDF');
+  const anfang = kopf.index + kopf[0].length;
+  const inhalt = inflateSync(pdf.subarray(anfang, anfang + Number(kopf[1]))).toString('latin1');
+  const laengen = [...inhalt.matchAll(/([\d.]+) ([\d.]+) m ([\d.]+) ([\d.]+) l S/g)].map(
+    (linie) => {
+      const [x1, y1, x2, y2] = linie.slice(1).map((wert) => (Number(wert) / 72) * 25.4);
+      return Math.hypot(x2 - x1, y2 - y1);
+    },
+  );
+  erwarte(
+    laengen.filter((laenge) => Math.abs(laenge - 84) < 0.01).length === 2,
+    'Der Plan ist nicht maßstäblich',
+  );
+  schreibe('ok Plan-PDF ist maßstäblich');
+}
+
+/** Die ausgegebene GLB-Datei muss Wände, Quader, Tafel und deren Bild enthalten. */
+function pruefeModell() {
+  const [name, ...weitere] = readdirSync(path.join(ordner, 'modell'));
+  erwarte(name?.endsWith('.glb') && weitere.length === 0, `Modell fehlt: ${name}`);
+  const glb = readFileSync(path.join(ordner, 'modell', name));
+  erwarte(glb.subarray(0, 4).toString() === 'glTF', 'Modell ist kein GLB');
+  const inhalt = JSON.parse(glb.subarray(20, 20 + glb.readUInt32LE(12)).toString());
+  const namen = inhalt.nodes.map((knoten) => knoten.name);
+  for (const teil of ['Wand 1', 'Quader', 'Tafel'])
+    erwarte(namen.includes(teil), `Im Modell fehlt ${teil}`);
+  erwarte(inhalt.images?.length === 1, 'Im Modell fehlt das Bild');
+  schreibe('ok Modell als GLB mit Wänden, Körpern und Bild');
+}
+
+/** Angebot als PDF und Moodboard als Bild, beide mit Inhalt. */
+function pruefeAngebot() {
+  const dateien = readdirSync(path.join(ordner, 'angebot'));
+  const lies = (endung) => {
+    const name = dateien.find((datei) => datei.endsWith(endung));
+    erwarte(name, `Keine Datei ${endung}, gefunden: ${dateien.join(', ')}`);
+    return readFileSync(path.join(ordner, 'angebot', name));
+  };
+  const pdf = lies('.pdf');
+  erwarte(pdf.subarray(0, 5).toString() === '%PDF-', 'Das Angebot ist kein PDF');
+  const bild = lies('.png');
+  erwarte(bild.readUInt32BE(16) === 2560, 'Das Moodboard ist nicht 2560 Pixel breit');
+  schreibe(`ok Angebot und Moodboard gesichert: ${dateien.join(', ')}`);
+}
+
 /** Im Unterordner muss genau eine lesbare Projektdatei mit dem erwarteten Namen liegen. */
 function pruefeExport(unterordner, { zusatz = '', mitKunde }) {
   const dateien = readdirSync(path.join(ordner, unterordner));
@@ -131,10 +183,23 @@ function pruefeExport(unterordner, { zusatz = '', mitKunde }) {
   erwarte(inhalt.subarray(0, 2).toString() === 'PK', 'Die exportierte Datei ist kein ZIP');
   const text = entpacke(inhalt);
   erwarte(text.includes('Raum 1'), 'In der Datei fehlt der Raum');
-  for (const angabe of ['Kim Selbsttest', 'Musterstadt']) {
+  for (const angabe of ['Kim Selbsttest', 'Musterstadt', 'Fliesen', 'Aufmaß', 'Foto.png']) {
     erwarte(text.includes(angabe) === mitKunde, `Kundendaten in ${name}: ${!mitKunde}`);
   }
   schreibe(`ok exportierte Datei (${unterordner}): ${name}, ${inhalt.length} Byte`);
+}
+
+function pruefeDateien() {
+  const lies = (name) => {
+    const dateien = readdirSync(path.join(ordner, 'dateien'));
+    const datei = dateien.find((eintrag) => eintrag.normalize('NFC') === name);
+    erwarte(datei, `${name} fehlt, gefunden: ${dateien.join(', ')}`);
+    return readFileSync(path.join(ordner, 'dateien', datei));
+  };
+  erwarte(lies('Foto.png').subarray(1, 4).toString() === 'PNG', 'Das Foto ist beschädigt');
+  const kalender = lies('Aufmaß vor Ort.ics').toString();
+  erwarte(kalender.includes('SUMMARY:Aufmaß vor Ort\r\n'), 'Falsche Kalenderdatei');
+  schreibe('ok gesicherte Datei und Kalenderdatei sind lesbar');
 }
 
 async function pruefeAnmeldung() {
@@ -166,6 +231,10 @@ try {
 
   pruefeExport('direkt', { mitKunde: true });
   pruefeExport('ohne-kunden', { zusatz: ' (ohne Kundendaten)', mitKunde: false });
+  pruefeDateien();
+  pruefePlan();
+  pruefeModell();
+  pruefeAngebot();
   for (const name of ['dialog', 'gesperrt']) {
     erwarte(readdirSync(path.join(ordner, name)).length === 0, `Unerwartete Datei in ${name}`);
   }

@@ -1,20 +1,28 @@
 import type { Project } from '@interior-studio/core';
-import type { ProjectSummary } from '@interior-studio/io';
 import { describe, expect, it } from 'vitest';
 import {
   visibleProjects,
   type Sorting,
   type StatusFilter,
 } from '../src/modules/dashboard/project-list';
+import { projectRows, type ProjectRow, type RowState } from '../src/modules/dashboard/rows';
 
-const project = (number: string, title: string, status: Project['status'], day: number) =>
-  ({
-    id: number,
-    number,
-    title,
-    status,
-    updatedAt: `2027-01-0${day}T09:00:00.000Z`,
-  }) satisfies ProjectSummary;
+const project = (
+  number: string,
+  title: string,
+  status: Project['status'],
+  day: number,
+): ProjectRow => ({
+  id: number,
+  number,
+  title,
+  status,
+  updatedAt: `2027-01-0${day}T09:00:00.000Z`,
+  state: 'device',
+  place: 'Auf diesem Gerät',
+  home: undefined,
+  remoteRevision: undefined,
+});
 
 const PROJECTS = [
   {
@@ -64,5 +72,61 @@ describe('Projektliste', () => {
       sorting: { key: 'title', descending: false },
     });
     expect(performance.now() - begin).toBeLessThan(100);
+  });
+});
+
+describe('Projekte auf dem Gerät und im Studio', () => {
+  const ORG = 'org';
+  const studio = {
+    orgId: ORG,
+    label: 'Studio Nord',
+    role: 'designer',
+    canSeePurchasing: false,
+    userId: 'u',
+  } as const;
+  const summary = (id: string, revision: number, changed = false) => ({
+    ...project(id, id, 'draft', 1),
+    studio: { orgId: ORG, revision, changed, canEdit: true },
+  });
+  const there = (id: string, revision: number) => ({
+    id,
+    revision,
+    number: id,
+    title: id,
+    status: 'draft' as const,
+    updatedAt: '2027-01-01T09:00:00.000Z',
+  });
+
+  it.each<[RowState, number, boolean, number | undefined]>([
+    ['synced', 2, false, 2],
+    ['changed', 2, true, 2],
+    ['newer', 2, false, 3],
+    ['conflict', 2, true, 3],
+    ['conflict', 2, false, 1],
+    ['gone', 2, false, undefined],
+    ['changed', 0, true, undefined],
+  ])('%s: hier Stand %i, geändert: %s, dort %s', (state, revision, changed, remote) => {
+    const list = remote === undefined ? [] : [there('1', remote)];
+    const rows = projectRows([summary('1', revision, changed)], [studio], new Map([[ORG, list]]));
+    expect(rows).toMatchObject([{ state, place: 'Studio Nord', remoteRevision: remote }]);
+  });
+
+  it('zeigt jedes Projekt einmal und auch, was nur im Studio liegt', () => {
+    const local = [project('1', 'Gerät', 'draft', 1), summary('2', 1)];
+    const rows = projectRows(local, [studio], new Map([[ORG, [there('2', 1), there('3', 4)]]]));
+    expect(rows.map(({ id, state }) => [id, state])).toEqual([
+      ['1', 'device'],
+      ['2', 'synced'],
+      ['3', 'remote'],
+    ]);
+  });
+
+  it('kommt ohne Verbindung und ohne Anmeldung aus', () => {
+    const local = [summary('1', 1), summary('2', 1, true)];
+    for (const studios of [[studio], []]) {
+      const rows = projectRows(local, studios, new Map());
+      expect(rows.map(({ state }) => state)).toEqual(['unknown', 'changed']);
+    }
+    expect(projectRows(local, [], new Map())[0]?.place).toBe('Studio');
   });
 });

@@ -1,3 +1,4 @@
+import { meshProblem } from '../space/mesh';
 import { allReferences, hasPin, targetExists } from './references';
 import { documentSchema, entitySchemas, type ProjectDocument, type TableName } from './schema';
 
@@ -6,7 +7,7 @@ import { documentSchema, entitySchemas, type ProjectDocument, type TableName } f
  * `detail` eine technische Ergänzung.
  */
 export interface Problem {
-  code: 'schema' | 'id-mismatch' | 'missing-reference' | 'missing-pin' | 'duplicate-pin';
+  code: 'schema' | 'id-mismatch' | 'missing-reference' | 'missing-pin' | 'duplicate-pin' | 'shape';
   path: string;
   detail: string;
 }
@@ -49,6 +50,16 @@ export function validateDocument(raw: unknown): Problem[] {
         detail: reference.targetId,
       });
     }
+  }
+
+  for (const definition of Object.values(document.entities.definitions)) {
+    const problem = definition.kind === 'mesh' ? meshProblem(definition) : undefined;
+    if (problem)
+      problems.push({
+        code: 'shape',
+        path: `entities.definitions.${definition.id}`,
+        detail: problem,
+      });
   }
 
   const pins = new Set<string>();

@@ -6,6 +6,7 @@ import { client } from '../../db/schema';
 import { AppError } from '../../http/errors';
 import type { SignedIn } from '../identity/identity.service';
 import { audit, OrgAccess } from '../orgs/org-access';
+import { forgetDeletedClients } from '../projects/projects.service';
 
 type Row = typeof client.$inferSelect;
 
@@ -70,6 +71,7 @@ export class ClientsService {
       // Löschen geht in zwei Schritten, damit ein einzelner Fehlgriff keine Daten kostet.
       if (!before.archived) throw new AppError('conflict');
       await tx.delete(client).where(and(eq(client.orgId, orgId), eq(client.id, id)));
+      await forgetDeletedClients(tx, orgId);
       await record(tx, actor, id, 'delete');
     });
   }

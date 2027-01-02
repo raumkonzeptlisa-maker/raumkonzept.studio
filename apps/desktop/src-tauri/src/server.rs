@@ -6,6 +6,7 @@ use std::time::Duration;
 
 use keyring::v1::{Entry, Error as KeyringError};
 use serde::Serialize;
+use tauri::ipc::{self, IpcResponse};
 use tauri::{AppHandle, Manager};
 use ureq::http::{HeaderMap, Method, Request, header};
 use ureq::tls::{RootCerts, TlsConfig, TlsProvider};
@@ -14,6 +15,12 @@ use ureq::tls::{RootCerts, TlsConfig, TlsProvider};
 /// App nichts, was ein Konto braucht.
 const SERVER: Option<&str> = option_env!("ISTUDIO_SERVER_URL");
 const SESSION: &str = "session_token";
+const BINARY: &str = "application/octet-stream";
+const TIMEOUT: Duration = Duration::from_secs(30);
+/// Ein großer Inhalt braucht auf einer langsamen Leitung Minuten.
+const CONTENT_TIMEOUT: Duration = Duration::from_secs(600);
+/// Etwas mehr, als der Server je Inhalt annimmt.
+const ANSWER_LIMIT: u64 = 32 * 1024 * 1024;
 
 /// Nur `session_token` überdauert das Beenden. Der Rest gilt für eine laufende Anmeldung.
 #[derive(Default)]
@@ -78,9 +85,46 @@ pub async fn server_request(
     let server = SERVER.ok_or("no-server")?;
     let url = address(server, &path).ok_or("invalid-path")?;
     let method: Method = method.parse().map_err(|_| "invalid-method")?;
-    tauri::async_runtime::spawn_blocking(move || send(&app, server, method, &url, body))
-        .await
-        .map_err(|error| error.to_string())?
+    tauri::async_runtime::spawn_blocking(move || {
+        let body = body.map(String::into_bytes);
+        exchange(&app, server, method, &url, body, "application/json")?.into_text()
+    })
+    .await
+    .map_err(|error| error.to_string())?
+}
+
+/// Schickt einen Inhalt aus einem Projekt. Die Bytes kommen roh, der Pfad in der Kopfzeile.
+#[tauri::command]
+pub async fn server_upload(app: AppHandle, request: ipc::Request<'_>) -> Result<Response, String> {
+    let ipc::InvokeBody::Raw(content) = request.body() else {
+        return Err("invalid-request".into());
+    };
+    let path = request.headers().get("path").and_then(|path| path.to_str().ok());
+    let server = SERVER.ok_or("no-server")?;
+    let url = path.and_then(|path| address(server, path)).ok_or("invalid-path")?;
+    let content = content.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        exchange(&app, server, Method::PUT, &url, Some(content), BINARY)?.into_text()
+    })
+    .await
+    .map_err(|error| error.to_string())?
+}
+
+/// Liefert den Inhalt als rohe Bytes. Lehnt der Server ab, kommt seine Antwort als Text.
+#[tauri::command]
+pub async fn server_download(app: AppHandle, path: String) -> Result<ipc::Response, String> {
+    let server = SERVER.ok_or("no-server")?;
+    let url = address(server, &path).ok_or("invalid-path")?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let answer = exchange(&app, server, Method::GET, &url, None, BINARY)?;
+        if answer.status == 200 && answer.binary {
+            return Ok(ipc::Response::new(answer.content));
+        }
+        let refusal = answer.into_text()?.body().map_err(|error| error.to_string())?;
+        Ok(ipc::Response::new(refusal))
+    })
+    .await
+    .map_err(|error| error.to_string())?
 }
 
 /// Lässt nur die Form der eigenen Adressen zu, damit keine Anfrage woanders landet.
@@ -91,13 +135,27 @@ fn address(server: &str, path: &str) -> Option<String> {
     (secure && !path.is_empty() && path.chars().all(allowed)).then(|| format!("{server}/api/{path}"))
 }
 
-fn send(
+struct Answer {
+    status: u16,
+    binary: bool,
+    content: Vec<u8>,
+}
+
+impl Answer {
+    fn into_text(self) -> Result<Response, String> {
+        let text = String::from_utf8(self.content).map_err(|_| "unreachable")?;
+        Ok(Response { status: self.status, text })
+    }
+}
+
+fn exchange(
     app: &AppHandle,
     server: &str,
     method: Method,
     url: &str,
-    body: Option<String>,
-) -> Result<Response, String> {
+    body: Option<Vec<u8>>,
+    content_type: &str,
+) -> Result<Answer, String> {
     let session = app.state::<Session>();
     let entry = Entry::new(&app.config().identifier, server);
     let cookies = session
@@ -114,8 +172,8 @@ fn send(
         .header(header::ORIGIN, server)
         .header(header::COOKIE, cookies)
         .header(header::USER_AGENT, concat!("INTERIOR STUDIO ", env!("CARGO_PKG_VERSION")))
-        .header(header::CONTENT_TYPE, "application/json");
-    let agent = agent();
+        .header(header::CONTENT_TYPE, content_type);
+    let agent = agent(if content_type == BINARY { CONTENT_TIMEOUT } else { TIMEOUT });
     let result = match body {
         Some(body) => request.body(body).map(|request| {
             // Auch DELETE trägt hier einen Inhalt.
@@ -138,18 +196,25 @@ fn send(
     }
     drop(guard);
     let status = response.status().as_u16();
-    let text = response.body_mut().read_to_string().map_err(|_| "unreachable")?;
-    Ok(Response { status, text })
+    let kind = response.headers().get(header::CONTENT_TYPE);
+    let binary = kind.is_some_and(|kind| kind.as_bytes().starts_with(BINARY.as_bytes()));
+    let content = response
+        .body_mut()
+        .with_config()
+        .limit(ANSWER_LIMIT)
+        .read_to_vec()
+        .map_err(|_| "unreachable")?;
+    Ok(Answer { status, binary, content })
 }
 
-fn agent() -> ureq::Agent {
+fn agent(timeout: Duration) -> ureq::Agent {
     let tls = TlsConfig::builder()
         .provider(TlsProvider::NativeTls)
         .root_certs(RootCerts::PlatformVerifier)
         .build();
     ureq::Agent::config_builder()
         .tls_config(tls)
-        .timeout_global(Some(Duration::from_secs(30)))
+        .timeout_global(Some(timeout))
         // Eine Umleitung könnte den Sitzungsschlüssel an einen fremden Server tragen.
         .max_redirects(0)
         .http_status_as_error(false)

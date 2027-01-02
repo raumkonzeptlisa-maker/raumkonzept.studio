@@ -14,6 +14,26 @@ const ClientsPage = lazy(async () => {
   return { default: ClientsPage };
 });
 
+const LibraryPage = lazy(async () => {
+  const { LibraryPage } = await import('@/modules/library/LibraryPage');
+  return { default: LibraryPage };
+});
+
+const PlanningPage = lazy(async () => {
+  const { PlanningPage } = await import('@/modules/planning/PlanningPage');
+  return { default: PlanningPage };
+});
+
+const SharedPage = lazy(async () => {
+  const { SharedPage } = await import('@/modules/presentations/SharedPage');
+  return { default: SharedPage };
+});
+
+const HandbookPage = lazy(async () => {
+  const { HandbookPage } = await import('@/modules/handbook/HandbookPage');
+  return { default: HandbookPage };
+});
+
 const AccountPages = lazy(async () => {
   const { AccountPages } = await import('@/modules/account/AccountPages');
   return { default: AccountPages };
@@ -33,8 +53,29 @@ export function App() {
     connection.then(setStore, () => setFailed(true));
   }, []);
 
+  // Wer einen Link bekommt, hat hier nichts gespeichert.
+  if (route.page === 'shared') {
+    return (
+      <Suspense>
+        <SharedPage key={route.token} token={route.token} />
+      </Suspense>
+    );
+  }
+  if (route.page === 'handbook') {
+    return (
+      <Suspense>
+        <HandbookPage chapter={route.chapter} />
+      </Suspense>
+    );
+  }
   // Das Konto braucht den lokalen Speicher nicht.
-  if (route.page !== 'dashboard' && route.page !== 'project' && route.page !== 'clients') {
+  if (
+    route.page !== 'dashboard' &&
+    route.page !== 'project' &&
+    route.page !== 'clients' &&
+    route.page !== 'library' &&
+    route.page !== 'planning'
+  ) {
     return (
       <Suspense>
         <AccountPages route={route} />
@@ -64,9 +105,23 @@ export function App() {
       </Suspense>
     );
   }
+  if (route.page === 'library') {
+    return (
+      <Suspense>
+        <LibraryPage store={store} place={route.place} view={route.view} />
+      </Suspense>
+    );
+  }
+  if (route.page === 'planning') {
+    return (
+      <Suspense>
+        <PlanningPage store={store} place={route.place} />
+      </Suspense>
+    );
+  }
   return route.page === 'project' ? (
     <Suspense>
-      <ProjectPage key={route.id} store={store} id={route.id} />
+      <ProjectPage key={route.id} store={store} id={route.id} workspace={route.workspace} />
     </Suspense>
   ) : (
     <Dashboard store={store} />

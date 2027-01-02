@@ -29,6 +29,7 @@ import { Button } from '@/ui/button';
 import { Field } from '@/ui/field';
 import { NativeSelect, NativeSelectOption } from '@/ui/native-select';
 import { Notice } from '@/ui/notice';
+import { AssistantSection } from '@/modules/assistant/AssistantSection';
 import { Form, TextField } from './form';
 
 type Membership = Me['memberships'][number];
@@ -235,6 +236,8 @@ export function OrgPage({ me, org }: { me: Me; org: Membership }) {
           </Form>
         </section>
       )}
+
+      {can(role, 'org.update') && <AssistantSection orgId={orgId} />}
 
       {can(role, 'org.delete') && (
         <section className="grid gap-4" aria-labelledby="org-delete">

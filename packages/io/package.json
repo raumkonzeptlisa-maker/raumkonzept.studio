@@ -4,7 +4,11 @@
   "version": "0.1.0",
   "type": "module",
   "description": "Speichern, Import und Export",
-  "exports": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./ifc-read": "./src/exchange/ifc-read.ts",
+    "./step-read": "./src/exchange/step-read.ts"
+  },
   "scripts": {
     "test": "vitest run",
     "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.tests.json"
@@ -13,6 +17,8 @@
     "@interior-studio/core": "workspace:*",
     "fflate": "0.8.4",
     "idb": "8.0.4",
+    "occt-wasm": "5.32.1",
+    "web-ifc": "0.0.81",
     "zod": "4.6.7"
   },
   "devDependencies": {

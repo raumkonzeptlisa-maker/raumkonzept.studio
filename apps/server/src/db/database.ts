@@ -8,6 +8,7 @@ export interface Scope {
   userId?: string | undefined;
   orgId?: string | undefined;
   invitationHash?: string | undefined;
+  shareHash?: string | undefined;
 }
 
 const connect = (pool: pg.Pool) => drizzle(pool, { schema });
@@ -31,7 +32,8 @@ export class Database {
       await tx.execute(sql`SELECT
         set_config('app.user_id', ${scope.userId ?? ''}, true),
         set_config('app.org_id', ${scope.orgId ?? ''}, true),
-        set_config('app.invitation_hash', ${scope.invitationHash ?? ''}, true)`);
+        set_config('app.invitation_hash', ${scope.invitationHash ?? ''}, true),
+        set_config('app.share_hash', ${scope.shareHash ?? ''}, true)`);
       return work(tx);
     });
   }

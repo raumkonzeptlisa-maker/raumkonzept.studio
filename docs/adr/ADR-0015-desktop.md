@@ -46,4 +46,4 @@ Der Selbsttest fand einen Fehler aus Meilenstein 1.5: Ein Klick auf „Projekt a
 - In der Projektübersicht ist Rückgängig im Menü grau. Auch Text in Suchfeld und Dialogen lässt sich in der Desktop-App deshalb nicht mit ⌘Z zurücknehmen.
 - Browser und Desktop-App haben getrennte Projektlisten. Der Austausch läuft über `.istudio`.
 - Die Kennung `app.interior-studio` bestimmt den Speicherort. Nach der ersten Auslieferung darf sie sich nicht mehr ändern.
-- Signatur, Installer, Updates und die Liste der Lizenztexte folgen in Phase 10. Ohne Signatur warnen beide Systeme beim ersten Öffnen einer heruntergeladenen App.
+- Installer und Lizenztexte kamen in Phase 10 dazu, Signatur und Updates sind offen ([ADR-0030](ADR-0030-veroeffentlichung.md)). Ohne Signatur warnen beide Systeme beim ersten Öffnen einer heruntergeladenen App.

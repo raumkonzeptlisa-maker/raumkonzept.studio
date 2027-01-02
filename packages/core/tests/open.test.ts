@@ -5,7 +5,24 @@ import golden from '../../../tests/fixtures/projekt-v1.json';
 import { LATER, LEVEL, PROJECT, SOFA, uid } from './helpers';
 
 /** Die Datei aus Phase 1 kennt noch keine Räume. Ergänzt wird nur die leere Liste. */
-const opened = { ...golden, entities: { ...golden.entities, rooms: {} } };
+const opened = {
+  ...golden,
+  entities: {
+    ...golden.entities,
+    rooms: {},
+    walls: {},
+    openings: {},
+    dimensions: {},
+    definitions: {},
+    views: {},
+    materials: {},
+    lights: {},
+    products: {},
+    boards: {},
+    presentations: {},
+    underlays: {},
+  },
+};
 
 const copy = () => structuredClone(golden) as any; // eslint-disable-line @typescript-eslint/no-explicit-any
 

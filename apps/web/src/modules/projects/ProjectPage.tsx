@@ -1,7 +1,11 @@
-import { ProjectSession, type ClientRegister, type ProjectStore } from '@interior-studio/io';
-import { useEffect, useState } from 'react';
+import { ProjectSession, type ProjectStore, type ProjectSummary } from '@interior-studio/io';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useAccount } from '@/app/account';
 import { DASHBOARD_HREF } from '@/app/route';
-import { describeFailure } from '@/app/texts';
+import { useStudios } from '@/app/studios';
+import { API_ERRORS, describeFailure } from '@/app/texts';
+import { download, syncFailure } from '@/modules/studio/actions';
+import { useProjectSync } from '@/modules/studio/use-project-sync';
 import { closeWindow, onWindowClose } from '@/platform/desktop';
 import {
   AlertDialog,
@@ -14,41 +18,86 @@ import {
   AlertDialogTitle,
 } from '@/ui/alert-dialog';
 import { Button } from '@/ui/button';
-import { commitDrafts } from './drafts';
+import { commitDrafts, releaseDrafts } from './drafts';
+import type { WorkspaceId } from './layout';
 import { ProjectContext } from './project-context';
 import { Workspace } from './Workspace';
 
 type Opened =
-  | { session: ProjectSession; otherNumbers: ReadonlySet<string>; clients: ClientRegister }
-  | { failure: string };
+  | {
+      session: ProjectSession;
+      otherNumbers: ReadonlySet<string>;
+      link: ProjectSummary['studio'];
+    }
+  | { failure: string; missing?: boolean };
 
 async function open(store: ProjectStore, id: string): Promise<Opened> {
-  const [session, projects] = await Promise.all([ProjectSession.open(store, id), store.list()]);
-  if (!(session instanceof ProjectSession)) return { failure: describeFailure(session) };
+  const projects = await store.list();
+  const link = projects.find((project) => project.id === id)?.studio;
+  const session = await ProjectSession.open(store, id, undefined, {
+    readOnly: link !== undefined && !link.canEdit,
+  });
+  if (!(session instanceof ProjectSession)) {
+    return { failure: describeFailure(session), missing: session.status === 'not-found' };
+  }
   const others = projects.filter((project) => project.id !== id);
   const otherNumbers = new Set(others.map((project) => project.number));
-  return { session, otherNumbers, clients: store.clients };
+  return { session, otherNumbers, link };
+}
+
+interface Props {
+  store: ProjectStore;
+  id: string;
+  workspace?: WorkspaceId | undefined;
 }
 
 /** Lädt ein Projekt und hält es offen. Ein Wechsel der Kennung braucht eine neue Instanz (`key`). */
-export function ProjectPage({ store, id }: { store: ProjectStore; id: string }) {
+export function ProjectPage({ store, id, workspace = 'project' }: Props) {
   const [opened, setOpened] = useState<Opened>();
-
+  const [notice, setNotice] = useState<string>();
+  const active = useRef(true);
+  const reload = useCallback(
+    async (text?: string) => {
+      const result = await open(store, id).catch((error: unknown) => ({ failure: String(error) }));
+      if (!active.current) return;
+      releaseDrafts();
+      setOpened(result);
+      if (text !== undefined) setNotice(text);
+    },
+    [store, id],
+  );
   useEffect(() => {
-    let active = true;
-    open(store, id).then(
-      (result) => active && setOpened(result),
-      (error: unknown) => active && setOpened({ failure: String(error) }),
-    );
+    active.current = true;
+    void reload();
     return () => {
-      active = false;
+      active.current = false;
     };
-  }, [store, id]);
+  }, [reload]);
+
+  // Was nicht auf dem Gerät liegt, kann im Studio liegen.
+  const account = useAccount();
+  const studios = useStudios();
+  const missing = opened !== undefined && 'missing' in opened && opened.missing === true;
+  const searching = missing && (account.status === 'loading' || studios.length > 0);
+  useEffect(() => {
+    if (!missing || studios.length === 0) return;
+    download(store, id, studios).then(
+      (found) =>
+        found ? reload() : active.current && setOpened({ failure: API_ERRORS['not-found'] }),
+      (error: unknown) => active.current && setOpened({ failure: syncFailure(error) }),
+    );
+  }, [missing, studios, store, id, reload]);
+
+  const session = opened && 'session' in opened ? opened.session : undefined;
+  const link = opened && 'session' in opened ? opened.link : undefined;
+  const { connection, changed } = useProjectSync({ store, id, session, link, reload });
 
   const [closing, setClosing] = useState(false);
-  useLeaveGuard(opened && 'session' in opened ? opened.session : undefined, setClosing);
+  useLeaveGuard(session, setClosing);
 
-  if (!opened) return <p className="p-6 text-muted-foreground">Projekt wird geöffnet …</p>;
+  if (!opened || searching) {
+    return <p className="p-6 text-muted-foreground">Projekt wird geöffnet …</p>;
+  }
   if ('failure' in opened) {
     return (
       <main className="grid max-w-xl justify-items-start gap-4 p-6">
@@ -61,8 +110,8 @@ export function ProjectPage({ store, id }: { store: ProjectStore; id: string }) 
     );
   }
   return (
-    <ProjectContext value={opened}>
-      <Workspace />
+    <ProjectContext value={{ ...opened, store, studio: connection, changed, reload }}>
+      <Workspace workspace={workspace} notice={notice} onNoticeClose={() => setNotice(undefined)} />
       <AlertDialog open={closing} onOpenChange={setClosing}>
         <AlertDialogContent>
           <AlertDialogHeader>
@@ -104,10 +153,20 @@ function useLeaveGuard(
       if (!saved) askBeforeClosing(true);
       return saved;
     });
+    // Wer das Panel „Dateien“ verfehlt, soll die App nicht gegen die Datei tauschen.
+    const refuseDrop = (event: DragEvent) => {
+      if (!event.dataTransfer?.types.includes('Files')) return;
+      event.preventDefault();
+      if (event.type === 'dragover') event.dataTransfer.dropEffect = 'none';
+    };
+    window.addEventListener('dragover', refuseDrop);
+    window.addEventListener('drop', refuseDrop);
     window.addEventListener('beforeunload', beforeUnload);
     document.addEventListener('visibilitychange', hidden);
     return () => {
       removeCloseGuard();
+      window.removeEventListener('dragover', refuseDrop);
+      window.removeEventListener('drop', refuseDrop);
       window.removeEventListener('beforeunload', beforeUnload);
       document.removeEventListener('visibilitychange', hidden);
     };

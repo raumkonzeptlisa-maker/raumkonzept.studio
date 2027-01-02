@@ -10,7 +10,7 @@ Datum: 2027-01-01
 - Jede gespeicherte Änderung hat eine fortlaufende Nummer. Erwartet ein Fenster eine andere, hat ein zweites Fenster geschrieben. Dann wird nichts überschrieben, sondern ein Konflikt gemeldet.
 - Nach einem Absturz ist der letzte bestätigte Stand ohne Rückfrage da. Die in v0.4.1 vorgesehene Frage „Wiederherstellen?“ entfällt.
 - Die Nummer des Speicherstands (`revision`) steigt beim Export, nicht bei jeder Änderung.
-- `.istudio` ist ein ZIP mit `manifest.json` und `document.json`. Jede geschriebene Datei wird sofort probeweise gelesen.
+- `.istudio` ist ein ZIP mit `manifest.json` und `document.json`. Jede geschriebene Datei wird sofort probeweise gelesen. Aufgaben, Termine und Dateien ergänzt ADR-0020.
 - Fremde Dateien liest ein eigener Worker mit Grenzen für Größe, Anzahl und Zeit.
 
 | Bibliothek     | Version | Lizenz     | Zweck                                  |

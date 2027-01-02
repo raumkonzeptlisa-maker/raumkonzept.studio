@@ -7,6 +7,7 @@ import { Header } from '@/app/Header';
 import { MainNav } from '@/app/MainNav';
 import { PRODUCT_NAME } from '@/app/product';
 import { clientHref, clientsHref, replaceRoute, SIGN_IN_HREF } from '@/app/route';
+import { DEVICE } from '@/app/studios';
 import { API_ERRORS } from '@/app/texts';
 import { Button } from '@/ui/button';
 import { Input } from '@/ui/input';
@@ -15,7 +16,7 @@ import { Notice } from '@/ui/notice';
 import { EMPTY_FIELDS, findClients, projectsOf } from './client-fields';
 import { ClientDetail } from './ClientDetail';
 import { ClientForm } from './ClientForm';
-import { DEVICE, useClients, usePlaces, type Place } from './places';
+import { useClients, usePlaces, type Place } from './places';
 
 const NEW = 'neu';
 

@@ -39,10 +39,10 @@ export class ProjectSession {
     private readonly store: ProjectStore,
     private head: number,
     document: ProjectDocument,
-    unknownFeatures: readonly string[],
+    readOnly: boolean,
     private readonly now: () => string,
   ) {
-    this.readOnly = unknownFeatures.length > 0;
+    this.readOnly = readOnly;
     this.state = { history: startHistory(document), save: 'saved' };
   }
 
@@ -51,10 +51,12 @@ export class ProjectSession {
     store: ProjectStore,
     id: string,
     now = () => new Date().toISOString(),
+    { readOnly = false } = {},
   ): Promise<ProjectSession | Exclude<LoadResult, { status: 'ok' }>> {
     const loaded = await store.load(id);
     if (loaded.status !== 'ok') return loaded;
-    return new ProjectSession(store, loaded.head, loaded.document, loaded.unknownFeatures, now);
+    const locked = readOnly || loaded.unknownFeatures.length > 0;
+    return new ProjectSession(store, loaded.head, loaded.document, locked, now);
   }
 
   readonly getState = (): SessionState => this.state;
@@ -72,7 +74,12 @@ export class ProjectSession {
     return this.editable && this.state.history.redoable !== undefined;
   }
 
-  /** Falsch bei unbekannten Funktionen und nach einem Konflikt. */
+  /** Nummer der letzten gespeicherten Änderung, auf der diese Sitzung beruht. */
+  get savedHead(): number {
+    return this.head;
+  }
+
+  /** Falsch ohne Recht zum Ändern, bei unbekannten Funktionen und nach einem Konflikt. */
   get editable(): boolean {
     return !this.readOnly && this.state.save !== 'conflict';
   }

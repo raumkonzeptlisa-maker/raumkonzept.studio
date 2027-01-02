@@ -29,7 +29,18 @@ export function createDocument({ id, number, title, at }: NewProject): ProjectDo
       clients: {},
       levels: {},
       rooms: {},
+      walls: {},
+      openings: {},
+      dimensions: {},
+      products: {},
+      underlays: {},
+      boards: {},
+      presentations: {},
+      materials: {},
+      lights: {},
+      definitions: {},
       placements: {},
+      views: {},
     },
   };
 }

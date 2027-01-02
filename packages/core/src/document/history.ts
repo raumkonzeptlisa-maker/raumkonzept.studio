@@ -1,3 +1,6 @@
+import { meshProblem } from '../space/mesh';
+import { FormulaError } from '../furniture/formula';
+import { partsOf } from '../furniture/parts';
 import { applyPatches, enablePatches, produceWithPatches, type Patch } from 'immer';
 import { apply, CommandError, type Command, type Touched } from './commands';
 import { allReferences, referencesOf, targetExists } from './references';
@@ -102,6 +105,18 @@ function check(document: ProjectDocument, { table, id }: Touched[number]): void 
     (reference) => !targetExists(document, reference),
   );
   if (missing) throw new CommandError('missing-reference', `${missing.field}: ${missing.targetId}`);
+
+  if (table === 'definitions') {
+    const definition = document.entities.definitions[id]!;
+    const problem = definition.kind === 'mesh' ? meshProblem(definition) : undefined;
+    if (problem) throw new CommandError('shape', problem);
+    try {
+      if (definition.kind === 'furniture') partsOf(definition);
+    } catch (error) {
+      if (!(error instanceof FormulaError)) throw error;
+      throw new CommandError('formula', error.message, { cause: error });
+    }
+  }
 
   if (table === 'placements') {
     const pins = documentSchema.shape.catalogPins.safeParse(document.catalogPins.slice(-1));

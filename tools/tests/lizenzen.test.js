@@ -10,6 +10,7 @@ describe('Lizenzprüfung', () => {
     'GPL-3.0/MIT',
     '(GPL-3.0 OR MIT) AND Unicode-3.0',
     'Apache-2.0 WITH LLVM-exception OR GPL-3.0',
+    '(MIT OR Apache-2.0) AND LGPL-2.1-only WITH OCCT-exception-1.0',
   ])('erlaubt %s', (lizenz) => {
     expect(istErlaubt(lizenz)).toBe(true);
   });
@@ -22,6 +23,8 @@ describe('Lizenzprüfung', () => {
     '(MIT',
     'GPL-3.0 WITH LLVM-exception',
     'Apache-2.0 WITH andere-Ausnahme',
+    'LGPL-2.1-only',
+    'GPL-3.0 WITH OCCT-exception-1.0',
     'Unknown',
     '',
   ])('lehnt „%s“ ab', (lizenz) => {

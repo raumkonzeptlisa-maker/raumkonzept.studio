@@ -22,6 +22,9 @@ const PUBLIC = [
   'POST /api/auth/sign-in',
   'POST /api/invitations/accept',
   'POST /api/invitations/preview',
+  'POST /api/shared/answer',
+  'POST /api/shared/file',
+  'POST /api/shared/open',
 ];
 
 describe('Alle Adressen des Servers', () => {

@@ -8,9 +8,18 @@ import {
 } from 'dockview-react';
 import { ChevronLeftIcon, PanelsTopLeftIcon, XIcon } from 'lucide-react';
 import { useEffect, useMemo, useState, type FunctionComponent } from 'react';
+import { CrashBoundary } from '@/app/CrashBoundary';
 import { Header } from '@/app/Header';
-import { DASHBOARD_HREF } from '@/app/route';
-import { messageOf, WITHOUT_CLIENT_HINT } from '@/app/texts';
+import {
+  boardsHref,
+  costsHref,
+  DASHBOARD_HREF,
+  modelHref,
+  planHref,
+  projectHref,
+} from '@/app/route';
+import { messageOf } from '@/app/texts';
+import { StudioButton, StudioNotices } from '@/modules/studio/StudioControls';
 import { onMenuCommand, setMenuState } from '@/platform/desktop';
 import { Button } from '@/ui/button';
 import {
@@ -23,6 +32,7 @@ import {
   DropdownMenuTrigger,
 } from '@/ui/dropdown-menu';
 import { Notice } from '@/ui/notice';
+import { useAssistant } from '@/modules/assistant/use-assistant';
 import {
   commandForKey,
   COMMANDS,
@@ -31,20 +41,28 @@ import {
   type UiCommand,
 } from './commands';
 import { commitDrafts } from './drafts';
-import { PANELS, restoreLayout, saveLayout, togglePanel, type WorkspaceId } from './layout';
-import { exportDocument } from './project-actions';
+import {
+  PANELS,
+  restoreLayout,
+  saveLayout,
+  togglePanel,
+  WORKSPACES,
+  type WorkspaceId,
+} from './layout';
+import { exportDocument, rescueDocument } from './project-actions';
 import { projectOf, useOpenProject } from './project-context';
 
-const WORKSPACE: WorkspaceId = 'project';
 const MAC = /mac/i.test(navigator.userAgent);
 const THEME: DockviewTheme = { name: 'interior-studio', className: 'dockview-theme-light panels' };
 
 const COMPONENTS = Object.fromEntries(
-  Object.entries(PANELS).map(([id, { component: Content }]): [string, FunctionComponent] => [
+  Object.entries(PANELS).map(([id, { title, component: Content }]): [string, FunctionComponent] => [
     id,
     () => (
       <div className="h-full overflow-auto">
-        <Content />
+        <CrashBoundary what={`Das Panel „${title}“`}>
+          <Content />
+        </CrashBoundary>
       </div>
     ),
   ]),
@@ -72,6 +90,14 @@ function HidePanelButton({ activePanel }: IDockviewHeaderActionsProps) {
   );
 }
 
+const HREFS: Record<WorkspaceId, (id: string) => string> = {
+  project: projectHref,
+  plan: planHref,
+  model: modelHref,
+  boards: boardsHref,
+  costs: costsHref,
+};
+
 const MESSAGES = {
   panelOpened: (title: string) => `${title} eingeblendet`,
   panelClosed: (title: string) => `${title} ausgeblendet`,
@@ -79,31 +105,38 @@ const MESSAGES = {
   groupDocked: (title: string) => `${title} angedockt`,
 };
 
-export function Workspace() {
-  const { session, document, save } = useOpenProject();
+interface Props {
+  workspace: WorkspaceId;
+  notice: string | undefined;
+  onNoticeClose: () => void;
+}
+
+export function Workspace({ workspace, notice, onNoticeClose }: Props) {
+  const { session, document, save, store, studio } = useOpenProject();
   const [layout, setLayout] = useState<DockviewApi>();
   const [, setLayoutVersion] = useState(0);
   const [exportError, setExportError] = useState<string>();
-  const [exportHint, setExportHint] = useState(false);
+  const [exportHint, setExportHint] = useState<string>();
+  const [rescueHint, setRescueHint] = useState<string>();
   const project = projectOf(document);
 
   const context = useMemo<CommandContext>(
     () => ({
       session,
       layout,
-      workspace: WORKSPACE,
+      workspace,
       exportProject: (options) => {
         setExportError(undefined);
-        setExportHint(false);
+        setExportHint(undefined);
         commitDrafts();
         session
           .saveRevision()
-          .then((saved) => exportDocument(saved, options))
-          .then((written) => setExportHint(written && options?.withoutClient === true))
+          .then((saved) => exportDocument(store, saved, options))
+          .then(({ hint }) => setExportHint(hint))
           .catch((error: unknown) => setExportError(messageOf(error)));
       },
     }),
-    [session, layout],
+    [session, store, layout, workspace],
   );
 
   useEffect(() => {
@@ -140,11 +173,11 @@ export function Workspace() {
   useEffect(() => {
     if (!layout) return undefined;
     const subscription = layout.onDidLayoutChange(() => {
-      saveLayout(layout, WORKSPACE);
+      saveLayout(layout, workspace);
       setLayoutVersion((version) => version + 1);
     });
     return () => subscription.dispose();
-  }, [layout]);
+  }, [layout, workspace]);
 
   useEffect(() => {
     window.document.title = `${project.title} – INTERIOR STUDIO`;
@@ -157,7 +190,7 @@ export function Workspace() {
       variant="outline"
       onClick={() => {
         commitDrafts();
-        exportDocument(session.getState().history.document).catch((error: unknown) =>
+        rescueDocument(store, session.getState().history.document).then(setRescueHint, (error) =>
           setExportError(messageOf(error)),
         );
       }}
@@ -175,14 +208,31 @@ export function Workspace() {
           </a>
         </Button>
         <h1 className="flex min-w-0 flex-1 items-baseline gap-2">
-          <span className="text-muted-foreground tabular-nums">{project.number}</span>
-          <span className="truncate text-base font-semibold">{project.title}</span>
+          <span className="whitespace-nowrap text-muted-foreground tabular-nums">
+            {project.number}
+          </span>
+          <span title={project.title} className="truncate text-base font-semibold">
+            {project.title}
+          </span>
         </h1>
+        <nav aria-label="Arbeitsbereiche" className="flex items-center gap-1">
+          {Object.entries(WORKSPACES).map(([id, label]) => (
+            <Button key={id} asChild size="sm" variant={id === workspace ? 'secondary' : 'ghost'}>
+              <a
+                href={HREFS[id as WorkspaceId](project.id)}
+                aria-current={id === workspace ? 'page' : undefined}
+              >
+                {label}
+              </a>
+            </Button>
+          ))}
+        </nav>
         <span className="text-xs text-muted-foreground" data-testid="save-state">
           {save === 'saved' && 'Gespeichert'}
           {save === 'saving' && 'Speichert …'}
           {(save === 'error' || save === 'conflict') && 'Nicht gespeichert'}
         </span>
+        <StudioButton />
         <div role="toolbar" aria-label="Projektbefehle" className="flex items-center gap-1">
           {COMMANDS.filter(({ group }) => group === 'toolbar').map((command) => {
             const shortcut = shortcutLabel(command, MAC);
@@ -206,7 +256,15 @@ export function Workspace() {
 
       {session.readOnly && (
         <Notice kind="info">
-          Schreibgeschützt: Das Projekt nutzt Funktionen, die diese Programmversion nicht kennt.
+          {studio && !studio.canEdit
+            ? `Nur zum Lesen: Projekte in ${studio.label} ändern Inhaber, Verwaltung und Gestaltung.`
+            : 'Schreibgeschützt: Das Projekt nutzt Funktionen, die diese Programmversion nicht kennt.'}
+        </Notice>
+      )}
+      <StudioNotices />
+      {notice !== undefined && (
+        <Notice kind="info" onClose={onNoticeClose}>
+          {notice}
         </Notice>
       )}
       {save === 'error' && (
@@ -246,14 +304,20 @@ export function Workspace() {
         </Notice>
       )}
 
-      {exportHint && (
-        <Notice kind="info" onClose={() => setExportHint(false)}>
-          Ohne Kundendaten exportiert. {WITHOUT_CLIENT_HINT}
+      {rescueHint !== undefined && (
+        <Notice kind="error" onClose={() => setRescueHint(undefined)}>
+          {rescueHint}
+        </Notice>
+      )}
+      {exportHint !== undefined && (
+        <Notice kind="info" onClose={() => setExportHint(undefined)}>
+          {exportHint}
         </Notice>
       )}
 
       <main className="min-h-0 flex-1">
         <DockviewReact
+          key={workspace}
           components={COMPONENTS}
           defaultTabComponent={Tab}
           rightHeaderActionsComponent={HidePanelButton}
@@ -262,7 +326,7 @@ export function Workspace() {
           dndStrategy="pointer"
           messages={MESSAGES}
           onReady={({ api }) => {
-            restoreLayout(api, WORKSPACE);
+            restoreLayout(api, workspace);
             setLayout(api);
           }}
         />
@@ -273,6 +337,7 @@ export function Workspace() {
 
 function PanelMenu({ context }: { context: CommandContext }) {
   const { layout } = context;
+  const assistant = useAssistant();
   const items = (group: 'move' | 'layout') =>
     COMMANDS.filter((command) => command.group === group).map((command) => (
       <DropdownMenuItem
@@ -292,15 +357,18 @@ function PanelMenu({ context }: { context: CommandContext }) {
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
         <DropdownMenuLabel>Panels</DropdownMenuLabel>
-        {Object.entries(PANELS).map(([id, { title }]) => (
-          <DropdownMenuCheckboxItem
-            key={id}
-            checked={layout?.getPanel(id) !== undefined}
-            onCheckedChange={() => layout && togglePanel(layout, id)}
-          >
-            {title}
-          </DropdownMenuCheckboxItem>
-        ))}
+        {Object.entries(PANELS).map(
+          ([id, { title, assistant: optional }]) =>
+            (!optional || assistant.ready || layout?.getPanel(id)) && (
+              <DropdownMenuCheckboxItem
+                key={id}
+                checked={layout?.getPanel(id) !== undefined}
+                onCheckedChange={() => layout && togglePanel(layout, id)}
+              >
+                {title}
+              </DropdownMenuCheckboxItem>
+            ),
+        )}
         <DropdownMenuSeparator />
         {items('move')}
         <DropdownMenuSeparator />

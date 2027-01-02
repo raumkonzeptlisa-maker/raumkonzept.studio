@@ -4,6 +4,11 @@ import { ChevronLeftIcon } from 'lucide-react';
 import { useState } from 'react';
 import { formatDateTime } from '@/app/format';
 import { clientsHref, projectHref } from '@/app/route';
+import { describeAttachments } from '@/app/texts';
+import { studioPlanning } from '@/modules/planning/places';
+import { sync } from '@/modules/studio/actions';
+import { studioProjects } from '@/modules/studio/remote';
+import { useStudios } from '@/app/studios';
 import { removeClientFromProject } from '@/modules/projects/project-actions';
 import { saveFile } from '@/platform/files';
 import {
@@ -37,9 +42,11 @@ export function ClientDetail({ store, place, record, projects, refresh, onDelete
   const [base, setBase] = useState(record);
   const [edited, setEdited] = useState(false);
   const [notice, setNotice] = useState<{ kind: 'info' | 'error'; text: string }>();
-  const [asking, setAsking] = useState(false);
+  /** Was vom Kunden im Studio bleibt, sobald die Rückfrage offen ist. */
+  const [asking, setAsking] = useState<Remaining>();
   if (!edited && base.version !== record.version) setBase(record);
 
+  const studios = useStudios();
   const { id } = record;
   const name = record.fields.name;
 
@@ -86,6 +93,15 @@ export function ClientDetail({ store, place, record, projects, refresh, onDelete
       await place.register.setArchived(id, record.version, archived);
       return archived ? `„${name}“ wurde archiviert.` : `„${name}“ wurde wiederhergestellt.`;
     });
+
+  const ask = async () => {
+    setNotice(undefined);
+    try {
+      setAsking(await remainingInStudio(place, id, new Set(projects.map((entry) => entry.id))));
+    } catch (error) {
+      setNotice({ kind: 'error', text: registerFailure(error) });
+    }
+  };
 
   return (
     <>
@@ -142,7 +158,7 @@ export function ClientDetail({ store, place, record, projects, refresh, onDelete
           onClick={() =>
             void saveFile(
               safeFileName(name, '.json'),
-              new TextEncoder().encode(clientReport(record, place, projects)),
+              new Blob([clientReport(record, place, projects)]),
             ).catch((error: unknown) => setNotice({ kind: 'error', text: registerFailure(error) }))
           }
         >
@@ -154,7 +170,7 @@ export function ClientDetail({ store, place, record, projects, refresh, onDelete
           </Button>
         )}
         {place.canDelete && record.archived && (
-          <Button variant="destructive" onClick={() => setAsking(true)}>
+          <Button variant="destructive" onClick={() => void ask()}>
             Endgültig löschen …
           </Button>
         )}
@@ -163,7 +179,8 @@ export function ClientDetail({ store, place, record, projects, refresh, onDelete
         <DeleteDialog
           name={name}
           projects={projects}
-          onClose={() => setAsking(false)}
+          remaining={asking}
+          onClose={() => setAsking(undefined)}
           onConfirm={(alsoCopies) =>
             perform(async () => {
               // Zuerst die Kopien: Scheitert eine, ist der Kunde noch da und alles wiederholbar.
@@ -173,6 +190,11 @@ export function ClientDetail({ store, place, record, projects, refresh, onDelete
                 }
               }
               await place.register.remove(id, record.version);
+              // Erst mit dem neuen Stand vergisst das Studio auch die früheren mit dieser Kopie.
+              for (const project of alsoCopies ? projects : []) {
+                const home = studios.find(({ orgId }) => orgId === project.studio?.orgId);
+                if (home) await sync(store, project.id, home).catch(() => undefined);
+              }
               const text = `„${name}“ wurde endgültig gelöscht.`;
               onDeleted(text);
               return text;
@@ -184,14 +206,47 @@ export function ClientDetail({ store, place, record, projects, refresh, onDelete
   );
 }
 
+interface Remaining {
+  entries: string;
+  /** Projekte im Studio mit einer Kopie des Kunden, die nicht auf diesem Gerät liegen. */
+  projects: { id: string; number: string; title: string }[];
+}
+
+/** Was im Studio noch auf diesen Kunden verweist. */
+async function remainingInStudio(
+  { orgId }: Place,
+  clientId: string,
+  onDevice: ReadonlySet<string>,
+): Promise<Remaining> {
+  if (orgId === undefined) return { entries: '', projects: [] };
+  const { tasks, appointments } = studioPlanning(orgId);
+  const own = ({ fields }: { fields: { clientId: string } }) => fields.clientId === clientId;
+  const [allTasks, allAppointments, all] = await Promise.all([
+    tasks.list(),
+    appointments.list(),
+    studioProjects(orgId),
+  ]);
+  return {
+    entries: describeAttachments({
+      tasks: allTasks.filter(own),
+      appointments: allAppointments.filter(own),
+    }),
+    projects: all.filter(
+      ({ id, client }) =>
+        client?.orgId === orgId && client.orgClientId === clientId && !onDevice.has(id),
+    ),
+  };
+}
+
 interface DeleteProps {
   name: string;
   projects: ProjectSummary[];
+  remaining: Remaining;
   onClose: () => void;
   onConfirm: (alsoCopies: boolean) => Promise<void>;
 }
 
-function DeleteDialog({ name, projects, onClose, onConfirm }: DeleteProps) {
+function DeleteDialog({ name, projects, remaining, onClose, onConfirm }: DeleteProps) {
   const [alsoCopies, setAlsoCopies] = useState(false);
   return (
     <AlertDialog open onOpenChange={(open) => !open && onClose()}>
@@ -200,9 +255,23 @@ function DeleteDialog({ name, projects, onClose, onConfirm }: DeleteProps) {
           <AlertDialogTitle>„{name}“ endgültig löschen?</AlertDialogTitle>
           <AlertDialogDescription>
             Das lässt sich nicht rückgängig machen. Kopien in exportierten Dateien und in Projekten
-            auf anderen Geräten kann die App nicht erreichen.
+            auf anderen Geräten kann die App nicht erreichen. Was in Aufgaben, Terminen, Notizen und
+            Dateien steht, prüft sie nicht.
           </AlertDialogDescription>
         </AlertDialogHeader>
+        {remaining.projects.length > 0 && (
+          <p>
+            Diese Projekte im Studio enthalten noch eine Kopie der Kundendaten und liegen nicht auf
+            diesem Gerät: {remaining.projects.map((p) => `${p.number} ${p.title}`).join(', ')}. Wer
+            sie öffnet, kann den Kunden dort entfernen.
+          </p>
+        )}
+        {remaining.entries !== '' && (
+          <p>
+            Im Studio bleiben ohne diesen Kunden bestehen: {remaining.entries}. Darin kann noch
+            Persönliches stehen.
+          </p>
+        )}
         {projects.length > 0 && (
           <div className="grid gap-2">
             <p>Diese Projekte auf diesem Gerät enthalten noch eine Kopie der Kundendaten:</p>

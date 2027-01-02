@@ -7,6 +7,8 @@ import { newId } from '@interior-studio/core';
 import { inject, vi } from 'vitest';
 import { createApp } from '../src/app';
 import { readConfig } from '../src/config';
+import type { DbAccount } from '../src/db/setup';
+import type { AiProvider } from '../src/modules/assistant/provider';
 import { InvitationsService } from '../src/modules/orgs/invitations.service';
 import { totp } from './totp';
 
@@ -18,18 +20,29 @@ export const newEmail = () => `${newId()}@test.invalid`;
 const network = `10.${randomBytes(2).join('.')}`;
 let lastAddress = 0;
 
+interface ServerOptions {
+  /** Eine andere Datenbank als die gemeinsame. */
+  urls?: Record<DbAccount, string>;
+  AUTH_SECRET?: string;
+  /** Gehört dann dem Test und bleibt beim Beenden liegen. */
+  FILES_FOLDER?: string;
+  ai?: AiProvider;
+}
+
 /** Der echte Server gegen das echte PostgreSQL, nur ohne Netzwerk dazwischen. */
-export async function startServer() {
-  const urls = inject('urls');
+export async function startServer({ urls = inject('urls'), ai, ...overrides }: ServerOptions = {}) {
   const mailFolder = mkdtempSync(path.join(tmpdir(), 'istudio-post-'));
+  const filesFolder = mkdtempSync(path.join(tmpdir(), 'istudio-dateien-'));
   const env = {
     PUBLIC_URL: ORIGIN,
     DATABASE_APP_URL: urls.istudio_app,
     DATABASE_AUTH_URL: urls.istudio_auth,
     AUTH_SECRET: randomBytes(32).toString('hex'),
     MAIL_FOLDER: mailFolder,
+    FILES_FOLDER: filesFolder,
+    ...overrides,
   };
-  const { app, routes } = await createApp(readConfig(env));
+  const { app, routes } = await createApp(readConfig(env), ai && { ai });
   await app.init();
   await app.getHttpAdapter().getInstance().ready();
 
@@ -48,13 +61,12 @@ export async function startServer() {
     });
 
   /** Ein Browser: eigene Cookies und eigene Netzwerkadresse. */
-  function newClient() {
+  function newClient(remoteAddress = `${network}.${++lastAddress}`) {
     const cookies = new Map<string, string>();
-    const remoteAddress = `${network}.${++lastAddress}`;
     return {
       cookies,
       async send(
-        method: 'GET' | 'POST' | 'PATCH' | 'DELETE',
+        method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE',
         url: string,
         body: object = {},
         headers = {},
@@ -76,7 +88,11 @@ export async function startServer() {
         }
         return {
           status: response.statusCode,
-          body: (response.body ? response.json() : undefined) as never,
+          // Inhalte sind keine Antwort in JSON.
+          body: (/json/.test(String(response.headers['content-type']))
+            ? response.json()
+            : undefined) as never,
+          bytes: response.rawPayload,
           text: response.body,
           headers: response.headers,
         };
@@ -140,6 +156,7 @@ export async function startServer() {
     async stop() {
       await app.close();
       rmSync(mailFolder, { recursive: true, force: true });
+      rmSync(filesFolder, { recursive: true, force: true });
     },
   };
 }

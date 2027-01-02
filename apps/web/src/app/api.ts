@@ -1,5 +1,11 @@
 import { errorSchema, type ErrorCode } from '@interior-studio/contracts';
-import { callServer, type Method, type ServerResponse } from '@/platform/server';
+import {
+  callServer,
+  downloadContent,
+  uploadContent,
+  type Method,
+  type ServerResponse,
+} from '@/platform/server';
 import { API_ERRORS } from './texts';
 
 /** Der Text ist für die Oberfläche bestimmt, der Schlüssel für den Code. */
@@ -39,16 +45,26 @@ async function send<T>(
   body?: object,
   schema?: Schema<T>,
 ): Promise<T> {
-  const response = await callServer(method, path, body).catch(() => {
+  return readResponse(await reach(callServer(method, path, body)), schema);
+}
+
+/** Jeder Abbruch der Verbindung heißt für die App dasselbe. */
+const reach = <T>(request: Promise<T>): Promise<T> =>
+  request.catch(() => {
     throw new ApiError('offline');
   });
-  return readResponse(response, schema);
-}
 
 export const api = {
   get: <T>(path: string, schema: Schema<T>) => send('GET', path, undefined, schema),
   ask: <T>(path: string, body: object, schema: Schema<T>) => send('POST', path, body, schema),
   post: (path: string, body?: object) => send<void>('POST', path, body),
+  put: (path: string, body: object) => send<void>('PUT', path, body),
   patch: (path: string, body: object) => send<void>('PATCH', path, body),
   remove: (path: string, body?: object) => send<void>('DELETE', path, body),
+  upload: async (path: string, content: Blob) =>
+    readResponse<void>(await reach(uploadContent(path, content))),
+  download: async (path: string): Promise<Blob> => {
+    const response = await reach(downloadContent(path));
+    return 'content' in response ? response.content : readResponse<Blob>(response);
+  },
 };

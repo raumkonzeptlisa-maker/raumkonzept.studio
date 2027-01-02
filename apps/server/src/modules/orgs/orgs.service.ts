@@ -5,6 +5,7 @@ import { and, asc, eq, gt } from 'drizzle-orm';
 import { Database, type Transaction } from '../../db/database';
 import { appUser, invitation, membership, organization } from '../../db/schema';
 import { AppError } from '../../http/errors';
+import { ContentStorage } from '../../storage';
 import type { SignedIn } from '../identity/identity.service';
 import { audit, OrgAccess } from './org-access';
 
@@ -13,6 +14,7 @@ export class OrgsService {
   constructor(
     @Inject(Database) private readonly db: Database,
     @Inject(OrgAccess) private readonly access: OrgAccess,
+    @Inject(ContentStorage) private readonly storage: ContentStorage,
   ) {}
 
   async me(user: SignedIn): Promise<Me> {
@@ -51,14 +53,15 @@ export class OrgsService {
   }
 
   /** Löscht das Studio mit Mitgliedschaften, Einladungen und Protokoll. Konten bleiben bestehen. */
-  remove(user: SignedIn, orgId: string, confirmName: string): Promise<void> {
-    return this.access.within(user, orgId, 'org.delete', async (tx) => {
+  async remove(user: SignedIn, orgId: string, confirmName: string): Promise<void> {
+    await this.access.within(user, orgId, 'org.delete', async (tx) => {
       const removed = await tx
         .delete(organization)
         .where(and(eq(organization.id, orgId), eq(organization.name, confirmName)))
         .returning({ id: organization.id });
       if (removed.length === 0) throw new AppError('name-mismatch');
     });
+    await this.storage.removeOrg(orgId);
   }
 
   members(user: SignedIn, orgId: string): Promise<Members> {
