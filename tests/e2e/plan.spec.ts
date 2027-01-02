@@ -86,7 +86,7 @@ test('gesperrte Ebene lässt sich nicht bearbeiten', async ({ page }) => {
   await button(page, 'Wände gesperrt').click();
   await expect(button(page, 'Wand')).toBeDisabled();
   await clickPlan(page, 4257, 800);
-  await expect(page.getByText('Im Plan oder in der Liste unten')).toBeVisible();
+  await expect(page.getByText('Im Plan, im Modell oder in der Liste unten')).toBeVisible();
 });
 
 test('im PDF 1:50 misst 1 m genau 20 mm', async ({ page }) => {

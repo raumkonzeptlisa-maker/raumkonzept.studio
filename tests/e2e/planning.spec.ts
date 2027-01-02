@@ -80,6 +80,7 @@ test('Aufgaben und Termine im Projekt und in der Planung, auch nach dem Neuladen
   // Was zu einem archivierten Projekt gehört, ruht.
   await backToDashboard(page);
   await rowAction(page, 'Altbau', 'Archivieren');
+  await expect(page.getByRole('link', { name: 'Altbau', exact: true })).toHaveCount(0);
   await page.goto('/#/planung');
   await expect(page.getByText('Noch keine Aufgaben und Termine.')).toBeVisible();
 });
@@ -145,6 +146,8 @@ test('der Export nimmt alles mit, ohne Kundendaten bleibt alles draußen', async
   await backToDashboard(page);
   await rowAction(page, 'Praxis', 'Duplizieren');
   await page.getByRole('link', { name: 'Praxis (Kopie)' }).click();
+  // Die Anordnung merkt sich den zuletzt offenen Reiter.
+  await tab(page, 'Aufgaben').click();
   await expect(page.getByText('Noch keine Aufgaben.')).toBeVisible();
   await tab(page, 'Dateien').click();
   await expect(page.getByTestId('files')).toContainText('Angebot.txt');

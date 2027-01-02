@@ -44,16 +44,16 @@ test('Blick, Schnitt und gespeicherte Ansicht überstehen das Neuladen', async (
   const start = await camera();
   await model(page).press('ArrowLeft');
   await expect.poll(camera).not.toBe(start);
-  await page.getByLabel('Schnitt', { exact: true }).selectOption('waagerecht');
+  await page.getByRole('combobox', { name: 'Schnitt', exact: true }).selectOption('waagerecht');
   const kept = await camera();
   await page.getByRole('tab', { name: 'Ansichten' }).click();
   await button(page, 'Ansicht speichern').click();
   await saved(page);
   await page.reload();
-  await expect(page.getByLabel('Schnitt', { exact: true })).toHaveValue('');
+  await expect(page.getByRole('combobox', { name: 'Schnitt', exact: true })).toHaveValue('');
   await button(page, 'Ansicht 1 zeigen').click();
   await expect.poll(camera).toBe(kept);
-  await expect(page.getByLabel('Schnitt', { exact: true })).toHaveValue('z');
+  await expect(page.getByRole('combobox', { name: 'Schnitt', exact: true })).toHaveValue('z');
 });
 
 test('ausgegebenes GLB lässt sich wieder aufnehmen, anderes wird abgelehnt', async ({ page }) => {
@@ -150,7 +150,7 @@ test('Möbel, Mengen, Licht und ein gerechnetes Bild', async ({ page }) => {
   await page.getByRole('tab', { name: 'Mengen' }).click();
   await expect(page.getByTestId('quantities')).toContainText('Schrank');
   await page.getByRole('tab', { name: 'Licht' }).click();
-  await page.getByLabel('Licht', { exact: true }).selectOption('real');
+  await page.getByRole('combobox', { name: 'Licht', exact: true }).selectOption('real');
   await button(page, 'Leuchte').click();
   await expect(page.getByText(/Die Sonne steht/)).toBeVisible();
   await checkAccessibility(page);

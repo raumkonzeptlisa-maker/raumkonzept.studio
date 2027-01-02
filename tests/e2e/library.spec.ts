@@ -36,6 +36,13 @@ test('Sofa anlegen, aufstellen, kalkulieren und anbieten', async ({ page }) => {
   await expect(page.getByTestId('offer-lines')).toContainText('Sofa Linea');
   await expect(page.getByTestId('offer-total')).toContainText('2.259,81 €');
   await checkAccessibility(page);
+  // Ohne Absender entsteht kein Angebot, die App führt dorthin.
+  await button(page, 'Angebot aus der Kalkulation').click();
+  await page.getByRole('link', { name: 'Absender anlegen' }).click();
+  await enter(page.getByLabel('Name oder Firma'), 'Studio Muster');
+  await button(page, 'Speichern').click();
+  await expect(page.getByText('Neue Angebote verwenden diesen Absender.')).toBeVisible();
+  await page.goBack();
   await button(page, 'Angebot aus der Kalkulation').click();
   const quote = page.getByTestId('quote');
   await expect(quote).toContainText('2.259,81 €');
